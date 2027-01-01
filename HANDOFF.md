@@ -8,7 +8,7 @@ Visual consistency, no repeated item art, plain in-game pop-ups, no redundant te
 ## 0.9.1
 v091.js: emblems replace all art except the travel map (no image generation, no new pixel art), rarity tiers/auras/caps (R, cap), locked-tab hiding, new-item mark, no gear changes mid-fight, victory popup and healing, update log spoilers shown openly. Saves may be broken freely; say so when they are.
 ## Still to do
-See TODO.md (priorities).
+See `TODO.md` (updated after the v0.9.1 live playtest + balance math audit, ordered P0 → P4: quick bug/visual fixes first, then K1/K2 scaling overhaul, class removal + file saves, script consolidation, and K3–K10 expansion toward a 50–150 hr playthrough).
 ## Testing
-Use hard-coded colors nowhere new: use theme variables (--panel, --line, --gold, --text, --muted). Combat actions resolve on timers, and rewards are paid about 3 s after the killing blow.
+Use hard-coded colors nowhere new: use theme variables (--panel, --line, --gold, --text, --muted). Combat actions resolve on timers, and rewards are paid about 3 s after the killing blow. Note: `window.victory` is wrapped 7 times across scripts; edit carefully and check `v091.js` first.
 Older documents in this folder predate 0.8.0.
