@@ -28,12 +28,9 @@
 3. ~~**Shop economy contradiction & mid-fight purchase inconsistency**~~ *(Fixed)*
    - **Fix:** Aligned Waystation `Buy Draught` to **25g** and disabled it during combat/travel; scaled Regional NPC Shop draught bundles per unit (**20g** base + slight level scaling) so merchants offer a modest discount instead of charging 14.5g each.
 
-4. **Interactive tutorial spotlight misaligned & stuck on Step 2 / 5**
-   - **What happens:**
-     - Step 1 spotlight (`First stop: the Hunt`) renders shifted downward below the `Hunt` sidebar button while dimming the real button.
-     - Step 2 (`Seek an encounter`) sits below the fold on `1280×712`, doesn't auto-scroll into view, and stays stuck on Step 2 even after clicking `Seek an encounter` and starting combat until `Skip guide` is clicked.
-   - **Where to look:** `v030.js` / `v091.js` (`#coc-tutorial-backdrop`, tutorial step target selector, scroll/position calculation).
-   - **How to fix:** Call `el.scrollIntoView({ block: 'center' })` before measuring `getBoundingClientRect()`, recalculate spotlight on scroll/resize, and ensure Step 2 advances automatically when `player.combat` becomes active.
+4. ~~**Interactive tutorial spotlight misaligned & stuck on Step 2 / 5**~~ *(Fixed)*
+   - **Root cause:** `v070.js` capture-phase click listener stopped propagation before the bubble-phase tutorial listener could advance Step 2, and `paintTutorial()` never scrolled off-screen targets into view.
+   - **Fix:** Switched the tutorial click listener to capture phase, auto-advances Step 2 when `player.combat` is active, scrolls off-screen targets into view once per step, and updates spotlight coordinates via `requestAnimationFrame`/scroll/resize.
 
 5. **Skill button stays clickable during enemy response phase**
    - **What happens:** `Basic Commands` disable during `Enemy response`, but `Shieldbreaker` remained marked clickable in the DOM.

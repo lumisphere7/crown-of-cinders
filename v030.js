@@ -664,24 +664,49 @@
     {selector:'.nav-button[data-tab="quests"]',title:'Keep the story in view',body:'The Quest Ledger records the main chapters and what each region asks of you. The lore is optional, but the objectives remain here.',tip:'Open Quest Ledger'},
     {selector:'.nav-button[data-tab="records"]',title:'Your deeds are kept',body:'Records tracks the things that make this chronicle yours: achievements, lifetime statistics, and the history of your time in the Marches.',tip:'Open Records'}
   ].filter(s=>!/data-tab="(quests|records|skills|travel)"/.test(s.selector));
-  let tutorialIndex=0,tutorialTarget=null;
+  let tutorialIndex=0,tutorialTarget=null,tutorialLastScrolled=-1;
   function buildTutorialOverlay(){
     if($('#coc-tutorial-backdrop'))return;
     document.body.insertAdjacentHTML('beforeend',`<div id="coc-tutorial-backdrop" class="coc-tutorial-backdrop"></div><div id="coc-tutorial-spotlight" class="coc-tutorial-spotlight"></div><section id="coc-tutorial-card" class="coc-tutorial-card" role="dialog" aria-live="polite"><div class="tutorial-card-top"><span id="coc-tutorial-counter">ROAD GUIDE</span><button id="coc-tutorial-close" aria-label="Close guide">×</button></div><h2 id="coc-tutorial-title"></h2><p id="coc-tutorial-body"></p><div class="tutorial-card-bottom"><span id="coc-tutorial-tip"></span><button id="coc-tutorial-skip" class="button small secondary">Skip guide</button></div></section>`);
     $('#coc-tutorial-close').onclick=finishTutorial;$('#coc-tutorial-skip').onclick=finishTutorial;
   }
   function clearTutorialTarget(){if(tutorialTarget)tutorialTarget.classList.remove('tutorial-target-raised');tutorialTarget=null;}
+  function positionTutorialSpotlight(target){
+    const spot=$('#coc-tutorial-spotlight');
+    if(!spot||!target)return;
+    const r=target.getBoundingClientRect();
+    spot.style.display='block';
+    spot.style.left=`${Math.max(4,r.left-5)}px`;
+    spot.style.top=`${Math.max(4,r.top-5)}px`;
+    spot.style.width=`${r.width+10}px`;
+    spot.style.height=`${r.height+10}px`;
+  }
+  function advanceTutorial(){
+    if(!player||player.tutorialComplete)return;
+    tutorialIndex=Math.min(TUTORIAL_STEPS.length,tutorialIndex+1);
+    player.tutorialStep=tutorialIndex;
+    saveApp();
+    paintTutorial();
+  }
   function paintTutorial(){
     if(!player||player.tutorialComplete)return;
     buildTutorialOverlay();clearTutorialTarget();
+    const cur=TUTORIAL_STEPS[tutorialIndex];
+    if(cur&&cur.selector.includes('data-action="encounter"')&&player.combat){tutorialIndex++;player.tutorialStep=tutorialIndex;saveApp();}
     if(tutorialIndex>=TUTORIAL_STEPS.length){
       $('#coc-tutorial-counter').textContent='GUIDE COMPLETE';$('#coc-tutorial-title').textContent='You know the road markers.';$('#coc-tutorial-body').textContent='That is enough to get moving. The rest of the Marches can be learned as you meet it.';$('#coc-tutorial-tip').textContent='';$('#coc-tutorial-skip').textContent='Finish';$('#coc-tutorial-skip').onclick=finishTutorial;
       $('#coc-tutorial-spotlight').style.display='none';return;
     }
     const step=TUTORIAL_STEPS[tutorialIndex];let target=$(step.selector);
     if(!target){$('#coc-tutorial-counter').textContent=`STEP ${tutorialIndex+1} / ${TUTORIAL_STEPS.length}`;$('#coc-tutorial-title').textContent=step.title;$('#coc-tutorial-body').textContent=step.body;$('#coc-tutorial-tip').textContent='Use the highlighted control when it appears, or skip the guide.';$('#coc-tutorial-spotlight').style.display='none';return;}
+    if(tutorialLastScrolled!==tutorialIndex){
+      tutorialLastScrolled=tutorialIndex;
+      const rect=target.getBoundingClientRect();
+      if(rect.top<60||rect.bottom>window.innerHeight-60){target.scrollIntoView({block:'center',behavior:'auto'});}
+    }
     tutorialTarget=target;target.classList.add('tutorial-target-raised');
-    const r=target.getBoundingClientRect(),spot=$('#coc-tutorial-spotlight');spot.style.display='block';spot.style.left=`${Math.max(4,r.left-5)}px`;spot.style.top=`${Math.max(4,r.top-5)}px`;spot.style.width=`${r.width+10}px`;spot.style.height=`${r.height+10}px`;
+    positionTutorialSpotlight(target);
+    requestAnimationFrame(()=>{if(tutorialTarget===target)positionTutorialSpotlight(target);});
     $('#coc-tutorial-counter').textContent=`STEP ${tutorialIndex+1} / ${TUTORIAL_STEPS.length}`;$('#coc-tutorial-title').textContent=step.title;$('#coc-tutorial-body').textContent=step.body;$('#coc-tutorial-tip').textContent=`CLICK TO CONTINUE · ${step.tip.toUpperCase()}`;
   }
   function finishTutorial(){
@@ -692,16 +717,17 @@
   window.startGuidedTutorial=function(){
     if(!player||player.tutorialComplete)return;
     ensureSchema(player);tutorialIndex=Math.max(0,Math.min(TUTORIAL_STEPS.length,player.tutorialStep||0));
+    tutorialLastScrolled=-1;
     player.introSeen=false;buildTutorialOverlay();paintTutorial();
   };
   document.addEventListener('click',e=>{
     if(!player||player.tutorialComplete)return;
     const step=TUTORIAL_STEPS[tutorialIndex];if(!step)return;
-    const hit=e.target.closest(step.selector);
-    if(hit){setTimeout(()=>{tutorialIndex++;player.tutorialStep=tutorialIndex;saveApp();paintTutorial();},120);}
-  });
-  window.addEventListener('resize',()=>{if($('#coc-tutorial-card')&&!player?.tutorialComplete)paintTutorial();});
-  window.addEventListener('scroll',()=>{if($('#coc-tutorial-card')&&!player?.tutorialComplete)paintTutorial();},true);
+    const hit=e.target.closest?.(step.selector);
+    if(hit){setTimeout(()=>advanceTutorial(),140);}
+  },true);
+  window.addEventListener('resize',()=>{if($('#coc-tutorial-card')&&!player?.tutorialComplete&&tutorialTarget)positionTutorialSpotlight(tutorialTarget);});
+  window.addEventListener('scroll',()=>{if($('#coc-tutorial-card')&&!player?.tutorialComplete&&tutorialTarget)positionTutorialSpotlight(tutorialTarget);},true);
 
   function openCombatArchive(){
     const rows=player.combatArchive||[];
