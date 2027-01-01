@@ -25,10 +25,8 @@
    - **Root cause:** `v030.js` `enemyDropTable()` cycled `extraNouns` independently from `SLOT_CYCLE`, so any noun could land in any slot; `v091.js` matched icons by regex on `name`/`src` (so `Brigandine` matched `FOE` `/brigand/i` and materials fell back to `src`).
    - **Fix:** Added `SLOT_NOUNS` in `v030.js` so dropped item names always match their slot. Updated `v091.js` to resolve icons by item `kind`/`slot`/`type` first, tightened regex word boundaries (`\bbrigand\b`), and added material icons.
 
-3. **Shop economy contradiction & mid-fight purchase inconsistency**
-   - **What happens:** The Waystation `Buy Draught` button charges **35 gold for 1**, while the Regional NPC Shop right beside it sells **2 Ashen Draughts for 29 gold (14.5g each)**. Also `Buy Draught` stays enabled during combat while `Rest` and `Visit regional NPC shop` disable.
-   - **Where to look:** `v070.js` (regional shop pricing ~line 380–420) and `game.js` / `expansion.js` (Waystation `Buy Draught` button).
-   - **How to fix:** Align prices so Waystation and NPC merchants agree (or make merchants slightly cheaper as a deliberate perk, e.g., 25g vs 20g, not 35g vs 14.5g). Disable `Buy Draught` during active combat to match `Rest` and the NPC shop.
+3. ~~**Shop economy contradiction & mid-fight purchase inconsistency**~~ *(Fixed)*
+   - **Fix:** Aligned Waystation `Buy Draught` to **25g** and disabled it during combat/travel; scaled Regional NPC Shop draught bundles per unit (**20g** base + slight level scaling) so merchants offer a modest discount instead of charging 14.5g each.
 
 4. **Interactive tutorial spotlight misaligned & stuck on Step 2 / 5**
    - **What happens:**

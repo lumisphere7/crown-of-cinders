@@ -397,7 +397,8 @@
         return {id,type:'skill',skillId:skill.id,price:Math.max(150,Math.floor(skill.level*52+skill.cost*65)),label:`Technique Codex · ${skill.name}`,subtitle:`${skill.level} · ${skill.cost} SP · ${skill.mana||0} mana`};
       }
     }
-    return {id,type:'supply',supply:'potion',amount:1+Math.floor(Math.random()*2),price:Math.max(24,Math.floor(28+level*.55)),label:'Ashen Draught',subtitle:'Field medicine · restores 38% max health in combat'};
+    const amount=1+Math.floor(Math.random()*2);
+    return {id,type:'supply',supply:'potion',amount,price:Math.max(20,Math.floor((20+level*.4)*amount)),label:'Ashen Draught',subtitle:`Field medicine · ${amount} draught(s), restores 38% max health in combat`};
   }
   function createRegionalShop(zoneId) {
     const zone = ZONES[zoneId] || ZONES.greyfen;
