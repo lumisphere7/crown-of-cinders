@@ -39,9 +39,8 @@
    - **Root cause:** `v091.js` removed its Victory `.v9-scene` directly without draining `v090.js`'s `queue`, leaving tab-unlock popups stuck until a future Defeat closed and flushed the queue.
    - **Fix:** Exported `window.v9FlushScenes()` in `v090.js`, called it when `v091.js` closes the victory scene, raised `.v9-scene` z-index to `1100`, and added a dimmed backdrop so underlying buttons don't visually bleed through.
 
-7. **Bestiary drop-table display contradicts `v091.js` rarity cap**
-   - **What happens:** `v091.js` (`cap()`, lines 32–37) caps Kingdom 1 drops at `rare` (downgrading rolled `epic`/`legendary` items to `rare`), while Bestiary (`expansion.js`, ~line 516) still lists `Epic 3.9%` and `Legendary 0.6%`.
-   - **How to fix:** Either reflect the active kingdom's capped rarity odds in the Bestiary UI, or roll directly from the active kingdom's rarity table.
+7. ~~**Bestiary drop-table display contradicts `v091.js` rarity cap**~~ *(Fixed)*
+   - **Fix:** Updated both `v030.js` (live enemy-specific drop rows) and `expansion.js` (fallback odds) to display rarities capped to the active kingdom (up to Rare in K1, up to Mythical in K2).
 
 ### Visual, Layout & Copy Bugs
 8. **Duplicate `SIGILS` pill in the top currency bar**

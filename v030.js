@@ -495,9 +495,11 @@
     const match=Object.entries(ZONES).flatMap(([zoneId,z])=>[...z.enemies,{...z.boss,boss:true}].map(e=>({...e,zoneId}))).find(e=>e.name===name);
     if(!match)return;
     const boss=!!match.boss;const table=enemyDropTable(match.name,boss);const record=player.bestiary?.[match.name]||{seen:0,kills:0};
+    const isK2=/sablecrossing|gallowsreach|mourningcourt|sundervale|blackconcord|lastdawn/.test(match.zoneId);
     const items=table.map(entry=>{
       const found=!!player.itemFinds?.[entry.name];
-      return `<div class="codex-drop-row ${found?'found':'unfound'}"><div class="codex-drop-icon">${pixelItemIcon(entry.slot,entry.rarity)}</div><div class="codex-drop-copy"><strong class="rarity-${entry.rarity}">${escapeText(entry.name)}</strong><small>${escapeText(SLOT_LABELS[entry.slot])} · ${entry.rarity.toUpperCase()}</small></div><div class="codex-drop-rate">${entry.chance.toFixed(1)}%<small>${found?`FOUND ×${player.itemFinds[entry.name]}`:'NOT FOUND'}</small></div></div>`;
+      const shownRarity=isK2?({epic:'legendary',mythic:'mythical'}[entry.rarity]||entry.rarity):({epic:'rare',legendary:'rare',mythic:'rare',mythical:'rare'}[entry.rarity]||entry.rarity);
+      return `<div class="codex-drop-row ${found?'found':'unfound'}"><div class="codex-drop-icon">${pixelItemIcon(entry.slot,shownRarity)}</div><div class="codex-drop-copy"><strong class="rarity-${shownRarity}">${escapeText(entry.name)}</strong><small>${escapeText(SLOT_LABELS[entry.slot])} · ${shownRarity.toUpperCase()}</small></div><div class="codex-drop-rate">${entry.chance.toFixed(1)}%<small>${found?`FOUND ×${player.itemFinds[entry.name]}`:'NOT FOUND'}</small></div></div>`;
     }).join('');
     const sealFound=!!player.itemFinds?.['Namewright’s Seal'];
     const specialDrop=`<div class="codex-drop-row ${sealFound?'found':'unfound'}"><div class="codex-drop-icon">${pixelItemIcon('consumable','legendary')}</div><div class="codex-drop-copy"><strong class="rarity-legendary">Namewright’s Seal</strong><small>Utility · LEGENDARY · only rolls when enemy level is 10+</small></div><div class="codex-drop-rate">0.18%<small>${sealFound?`FOUND ×${player.itemFinds['Namewright’s Seal']}`:'NOT FOUND'}</small></div></div>`;
