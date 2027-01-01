@@ -15,15 +15,40 @@ st.textContent=`#coc-tutorial-backdrop{pointer-events:none!important}
 document.head.append(st);
 
 // Emblems replace all artwork outside the travel map
-const ICON=[[/axe|hatchet|cleaver/i,'🪓'],[/\bbow|longbow|shortbow/i,'🏹'],[/staff|wand|\brod\b|tome|scepter/i,'🪄'],[/dagger|knife|fang|shiv/i,'🗡️'],[/hammer|mace|maul|club/i,'🔨'],[/spear|lance|pike|halberd/i,'🔱'],[/sword|blade|saber/i,'⚔️'],[/helm|hood|\bcap\b|mask|circlet/i,'🪖'],[/glove|gauntlet|grip/i,'🧤'],[/boot|sabaton|tread/i,'🥾'],[/greave|legging|trouser|\blegs?\b/i,'👖'],[/chest|armor|mail|robe|vest|plate|coat|jerkin/i,'🥋'],[/\bring|signet|\bband\b/i,'💍'],[/amulet|pendant|charm|talisman/i,'📿'],[/relic|\borb\b|idol/i,'🔮'],[/potion|draught|tonic|elixir|flask/i,'🧪']];
-const FOE=[[/hound|wolf/i,'🐺'],[/wisp|wraith|shade|ghost|spirit|echo/i,'👻'],[/knight|warden|sentinel/i,'🛡️'],[/spider|weaver/i,'🕷️'],[/\brat/i,'🐀'],[/serpent|wyrm|drake|dragon/i,'🐉'],[/bone|grave|revenant|dead|husk/i,'💀'],[/scavenger|bandit|thief|brigand/i,'🥷'],[/golem|stone|colossus/i,'🗿'],[/witch|cantor|priest|mage|seer|acolyte/i,'🧙'],[/boar/i,'🐗'],[/crow|raven/i,'🦅']];
+const SLOT_ICO={weapon:'⚔️',helm:'🪖',chest:'🛡️',gloves:'🧤',legs:'👖',boots:'🥾',amulet:'📿',ring1:'💍',ring2:'💍',relic:'🔮',consumable:'🧪',food:'🍲',material:'📦'};
+const MAT_ICO={ore:'⛏️',wood:'🪵',herb:'🌿'};
+const ICON=[[/brigandine|cuirass|hauberk|mantle|warcoat|chest|armor|mail|robe|vest|plate|coat|jerkin/i,'🛡️'],[/axe|hatchet|cleaver/i,'🪓'],[/\bbow|longbow|shortbow/i,'🏹'],[/staff|wand|\brod\b|tome|scepter/i,'🪄'],[/dagger|knife|fang|shiv|edge/i,'🗡️'],[/hammer|mace|maul|club/i,'🔨'],[/spear|lance|pike|halberd|glaive/i,'🔱'],[/sword|blade|saber/i,'⚔️'],[/helm|hood|\bcap\b|mask|circlet|coif|visor|crown/i,'🪖'],[/glove|gauntlet|grip|handguard/i,'🧤'],[/warboot|boot|sabaton|tread|marcher/i,'🥾'],[/greave|legging|trouser|tasset|cuisse|\blegs?\b/i,'👖'],[/\bring|signet|\bband\b|\bseal\b/i,'💍'],[/amulet|pendant|charm|talisman|torque|reliquary/i,'📿'],[/relic|\borb\b|idol|shard|effigy/i,'🔮'],[/potion|draught|tonic|elixir|flask/i,'🧪'],[/\biron\b|\bore\b|silver|copper|gold|stone/i,'⛏️'],[/\bmoss\b|\bmint\b|herb|pepper|nightcap|flower|leaf/i,'🌿'],[/wood|bark|timber|log/i,'🪵']];
+const FOE=[[/hound|wolf/i,'🐺'],[/wisp|wraith|shade|ghost|spirit|echo/i,'👻'],[/knight|warden|sentinel/i,'🛡️'],[/spider|weaver/i,'🕷️'],[/\brat/i,'🐀'],[/serpent|wyrm|drake|dragon/i,'🐉'],[/bone|grave|revenant|dead|husk/i,'💀'],[/scavenger|\bbandit\b|thief|\bbrigand\b/i,'🥷'],[/golem|stone|colossus/i,'🗿'],[/witch|cantor|priest|mage|seer|acolyte/i,'🧙'],[/boar/i,'🐗'],[/crow|raven/i,'🦅']];
 const pick=(l,s)=>l.find(x=>x[0].test(s||''))?.[1];
+function itemObjFor(box){
+  const eqSlot=box?.dataset?.v070Slot;
+  if(eqSlot&&player?.equipment?.[eqSlot])return player.equipment[eqSlot];
+  const itemId=box?.dataset?.itemId;
+  if(itemId)return player?.inventory?.find(i=>String(i.id)===itemId)||null;
+  const buyBtn=box?.querySelector?.('[data-v070-shop-buy]');
+  if(buyBtn){const offer=Object.values(player?.regionShopStock||{}).flatMap(s=>s.vendors||[]).flatMap(v=>v.stock||[]).find(o=>o.id===buyBtn.dataset.v070ShopBuy);return offer?.item||null;}
+  return null;
+}
 function art(){
   qa('img').forEach(img=>{
     if(img.closest('.v060-map-viewport')||(activeTab==='travel'&&img.closest('#view-root')))return;
     const box=img.closest('.combatant,.equipped-tile,.item-row,.v070-shop-offer,article,li,button')||img.parentElement;
     const name=box.querySelector('.equipped-name,.item-name,strong,h2,h3,span')?.textContent||img.alt;
-    const icon=img.closest('.combatant')?(img.closest('.enemy-combatant')?pick(FOE,name)||'👹':'🧝'):pick(ICON,name)||pick(FOE,name)||pick(ICON,img.src)||'✦';
+    let icon;
+    if(img.closest('.combatant')){
+      icon=img.closest('.enemy-combatant')?pick(FOE,name)||'👹':'🧝';
+    } else {
+      const it=itemObjFor(box);
+      const isWeapon=it?.slot==='weapon';
+      icon=(isWeapon?pick(ICON,it.name):null)
+        ||(it?.kind&&MAT_ICO[it.kind])
+        ||(it?.slot&&SLOT_ICO[it.slot])
+        ||(it?.type&&SLOT_ICO[it.type])
+        ||pick(ICON,name)
+        ||pick(FOE,name)
+        ||pick(ICON,img.src)
+        ||'✦';
+    }
     const s=document.createElement('span');s.className='v91-ico';s.textContent=icon;s.title=name||'';img.replaceWith(s);
   });
 }

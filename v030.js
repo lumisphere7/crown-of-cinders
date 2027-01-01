@@ -260,11 +260,23 @@
     const hash=hashText(enemyName);
     const enemyWords=String(enemyName).replace(/^The /,'').split(/\s+/);
     const baseNoun=(enemyWords[0]||'March').replace(/[^A-Za-z]/g,'');
-    const extraNouns=['Edge','Cuirass','Charm','Greaves','Signet','Idol','Mantle','Gauntlets','Pendant','Warboots'];
+    const SLOT_NOUNS={
+      weapon:['Edge','Blade','Warhammer','Glaive','Longknife'],
+      helm:['Helm','Mask','Coif','Visor','Crown'],
+      chest:['Cuirass','Hauberk','Mantle','Brigandine','Warcoat'],
+      gloves:['Gauntlets','Grips','Handguards','Wraps','Mitts'],
+      legs:['Greaves','Legguards','Tassets','Leggings','Cuisses'],
+      boots:['Warboots','Sabatons','Boots','Marchers','Treads'],
+      amulet:['Pendant','Amulet','Torque','Charm','Reliquary'],
+      ring1:['Signet','Band','Oath Ring','Seal','Loop'],
+      ring2:['Signet','Band','Oath Ring','Seal','Loop'],
+      relic:['Idol','Shard','Icon','Memory Stone','Effigy']
+    };
     const rates=DROP_RATES[boss?'guardian':'regular'];
     const rows=rates.map(([rarity,chance],i)=>{
       const slot=SLOT_CYCLE[(hash+i*3)%SLOT_CYCLE.length];
-      const noun=extraNouns[(hash+i*7)%extraNouns.length];
+      const pool=SLOT_NOUNS[slot]||['Relic'];
+      const noun=pool[(hash+i*7)%pool.length];
       const name=`${DROP_PREFIX[rarity]} ${baseNoun} ${noun}`;
       return {name,slot,rarity,chance};
     });

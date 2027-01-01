@@ -21,14 +21,9 @@
    - **Root cause:** `v030.js` `ensureSchema()` cleared `player.combat.actionLabel` and reset `phase='ready'` on every `render()`/`addLog()` call, turning live labels into `undefined` which `v040.js` replaced with `"Class technique"`.
    - **Fix:** Moved the interrupted-fight reset out of `ensureSchema()` so it runs only once at startup.
 
-2. **Inventory item name / slot / icon mismatches**
-   - **What happens:**
-     - `Keen Lantern Cuirass` dropped assigned to slot **`ring1`** with a `💍` icon (a cuirass is chest armor).
-     - `Keen Fenland Charm` dropped in **`ring2`** with a `📿` icon.
-     - `Keen Brigandine` (`chest`) showed a `🥷` icon.
-     - `Bog Iron` and `Fen Moss` both showed a `🪓` woodcutter axe icon.
-   - **Where to look:** `expansion.js` (`ITEM_NAMES` / `generateItem`, ~line 234–250) and `v091.js` (`ICON` regex + `art()`, ~line 18–28).
-   - **How to fix:** Audit `ITEM_NAMES` so every noun belongs to its actual slot. In `v091.js`, match item emblems by **`item.slot` / `item.type` first** (and material subtype for ore/wood/herb), only falling back to regex on `item.name` when slot is missing.
+2. ~~**Inventory item name / slot / icon mismatches**~~ *(Fixed)*
+   - **Root cause:** `v030.js` `enemyDropTable()` cycled `extraNouns` independently from `SLOT_CYCLE`, so any noun could land in any slot; `v091.js` matched icons by regex on `name`/`src` (so `Brigandine` matched `FOE` `/brigand/i` and materials fell back to `src`).
+   - **Fix:** Added `SLOT_NOUNS` in `v030.js` so dropped item names always match their slot. Updated `v091.js` to resolve icons by item `kind`/`slot`/`type` first, tightened regex word boundaries (`\bbrigand\b`), and added material icons.
 
 3. **Shop economy contradiction & mid-fight purchase inconsistency**
    - **What happens:** The Waystation `Buy Draught` button charges **35 gold for 1**, while the Regional NPC Shop right beside it sells **2 Ashen Draughts for 29 gold (14.5g each)**. Also `Buy Draught` stays enabled during combat while `Rest` and `Visit regional NPC shop` disable.
