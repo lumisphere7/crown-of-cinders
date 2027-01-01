@@ -5,8 +5,8 @@ st.textContent=`.toast-region .toast{pointer-events:auto}
 .toast{background:var(--panel)!important;color:var(--text)!important;border-color:var(--gold)!important}
 .v080-auto{color:var(--text)!important;border-color:var(--gold)!important;background:linear-gradient(90deg,var(--ember) var(--hp),var(--panel) var(--hp))!important}
 .v071-ready{background:var(--gold)!important;color:var(--bg)!important}
-.v9-scene{position:fixed;inset:0;z-index:960;display:grid;place-items:center;pointer-events:none}.v9-scene.mini{place-items:end center;padding-bottom:18px}
-.v9-card{pointer-events:auto;cursor:pointer;position:relative;overflow:hidden;min-width:min(340px,86vw);padding:16px 28px;text-align:center;background:var(--panel);color:var(--text);border:3px solid var(--gold);box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--line),0 18px 40px #000a;animation:v9unfurl .45s steps(9) both}
+.v9-scene{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;pointer-events:none;background:rgba(0,0,0,.48)}.v9-scene.mini{place-items:end center;padding-bottom:18px;background:transparent}
+.v9-card{pointer-events:auto;cursor:pointer;position:relative;overflow:hidden;min-width:min(340px,86vw);padding:16px 28px;text-align:center;background:var(--panel);color:var(--text);border:3px solid var(--gold);box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--line),0 18px 40px #000c;opacity:1;animation:v9unfurl .45s steps(9) both}
 .v9-card.lose{border-color:var(--red)}.v9-card svg{width:96px;height:72px;animation:v9drop .5s .3s both}.mini svg{display:none}
 .v9-card h3{margin:6px 0;font:700 28px 'Palatino Linotype',Georgia,serif;color:var(--gold-bright)}.v9-card.lose h3{color:var(--red)}
 .v9-card p{margin:3px 0;animation:v9rise .4s both}
@@ -41,6 +41,7 @@ function scene(kind,title,lines){
   let shut=false;const close=()=>{if(shut)return;shut=true;d.firstChild.classList.add('v9-out');setTimeout(()=>{d.remove();if(queue.length)scene(...queue.shift());},360);};
   d.firstChild.onclick=close;setTimeout(close,mini?1500:kind==='new'?4200:2800);
 }
+window.v9FlushScenes=()=>{if(!q('.v9-scene')&&queue.length)scene(...queue.shift());};
 const od=window.defeat;window.defeat=(...a)=>{
   const e=player.combat?.enemy,gold=player.gold,r=od(...a);
   scene('lose','Defeated',[e&&`${e.name} struck you down.`,gold>player.gold&&`${gold-player.gold} gold lost`].filter(Boolean));return r;

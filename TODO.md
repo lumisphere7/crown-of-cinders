@@ -35,10 +35,9 @@
 5. ~~**Skill button stays clickable during enemy response phase**~~ *(Fixed)*
    - **Fix:** Added `c.phase !== 'ready'` to the skill button `disabled` check in `v030.js` (and combined `turnBusy` + `phase !== 'ready'` in `expansion.js`). Also synced the live `v030.js` Waystation `Buy Draught` button to 25g and disabled during combat/travel/resting.
 
-6. **"New tab unlocked" popup queues late & is semi-transparent**
-   - **What happens:** Lv2 (`Quest Ledger`, `Skill Grimoire`) and Lv3 (`Travel`) unlock popups did not fire immediately; they surfaced much later (after a defeat at Lv5) with a translucent background letting underlying buttons bleed through.
-   - **Where to look:** `v090.js` (`scene()`, `tabs()` ~line 36–76).
-   - **How to fix:** Give `.v9-card` a solid opaque `background: var(--panel)` (or higher opacity + `backdrop-filter`). Flush `tabs()` immediately after `levelUpIfReady()` / victory reward resolution instead of waiting for a later unrelated render, and avoid blocking unlock notices behind defeat queues unnecessarily.
+6. ~~**"New tab unlocked" popup queues late & is semi-transparent**~~ *(Fixed)*
+   - **Root cause:** `v091.js` removed its Victory `.v9-scene` directly without draining `v090.js`'s `queue`, leaving tab-unlock popups stuck until a future Defeat closed and flushed the queue.
+   - **Fix:** Exported `window.v9FlushScenes()` in `v090.js`, called it when `v091.js` closes the victory scene, raised `.v9-scene` z-index to `1100`, and added a dimmed backdrop so underlying buttons don't visually bleed through.
 
 7. **Bestiary drop-table display contradicts `v091.js` rarity cap**
    - **What happens:** `v091.js` (`cap()`, lines 32–37) caps Kingdom 1 drops at `rare` (downgrading rolled `epic`/`legendary` items to `rare`), while Bestiary (`expansion.js`, ~line 516) still lists `Epic 3.9%` and `Legendary 0.6%`.

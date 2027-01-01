@@ -103,7 +103,7 @@ const ov=window.victory;window.victory=(...a)=>{
     if(player.combat===f&&++n<60)return;clearInterval(t);
     const max=derived().maxHp,heal=Math.max(0,Math.min(max-player.hp,Math.round(max*(8+42*Math.min(player.level,1000)/1000)/100)));player.hp+=heal;
     const p=document.createElement('p');p.textContent=[player.gold>gold&&`+${player.gold-gold} gold`,player.level>lv?`Level ${player.level}`:player.xp>xp&&`+${player.xp-xp} XP`,heal&&`+${heal} HP`,...player.inventory.filter(i=>!had.has(i.id)).map(i=>i.name)].filter(Boolean).join(' · ');
-    d.firstChild.append(p);saveApp();window.render();setTimeout(()=>d.remove(),900);
+    d.firstChild.append(p);saveApp();window.render();setTimeout(()=>{d.remove();window.v9FlushScenes?.();},900);
   },80);
 };
 
