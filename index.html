@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171713">
+  <meta name="description" content="Crown of Cinders — a single-player dark fantasy RPG chronicle.">
+  <title>Crown of Cinders</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark">✦</div>
+        <div>
+          <div class="brand-title">CROWN <span>OF</span> CINDERS</div>
+          <div class="brand-subtitle">A Chronicle of the Gloam Marches</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="save-indicator"><span class="save-dot"></span><span id="save-status">LOCAL SAVE READY</span></div>
+        <button class="icon-button" id="settings-button" title="Settings" aria-label="Settings">⚙</button>
+      </div>
+    </header>
+
+    <div class="game-layout">
+      <aside class="sidebar">
+        <div class="sidebar-section-label">YOUR CHRONICLE</div>
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-button active" data-tab="overview"><span class="nav-icon">◈</span>Overview</button>
+          <button class="nav-button" data-tab="hunt"><span class="nav-icon">⚔</span>Hunt</button>
+          <button class="nav-button" data-tab="travel"><span class="nav-icon">⌖</span>Travel</button>
+          <button class="nav-button" data-tab="quests"><span class="nav-icon">⚑</span>Quest Ledger</button>
+          <button class="nav-button" data-tab="character"><span class="nav-icon">♟</span>Character</button>
+          <button class="nav-button" data-tab="inventory"><span class="nav-icon">▣</span>Inventory</button>
+          <button class="nav-button" data-tab="skills"><span class="nav-icon">✧</span>Skill Grimoire</button>
+          <button class="nav-button" data-tab="journal"><span class="nav-icon">⌑</span>Journal & Lore</button>
+          <button class="nav-button" data-tab="records"><span class="nav-icon">♜</span>Records</button>
+          <button class="nav-button" data-tab="updates"><span class="nav-icon">✧</span>Update Log</button>
+        </nav>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-section-label">CURRENT EXPEDITION</div>
+        <div class="side-expedition">
+          <div class="side-location-icon">☾</div>
+          <div>
+            <div class="side-location-name" id="side-location">Greyfen Road</div>
+            <div class="side-location-level" id="side-location-level">Recommended level 1–4</div>
+          </div>
+        </div>
+        <div class="sidebar-bottom">
+          <div class="sidebar-quote">“The dark does not hunger.<br>It remembers.”</div>
+          <div class="build-stamp">EARLY ACCESS PROTOTYPE <span>v0.7.0</span></div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <section class="content-header">
+          <div>
+            <div class="eyebrow" id="page-eyebrow">THE ROAD BEGINS</div>
+            <h1 id="page-title">Chronicle Overview</h1>
+            <p id="page-description">Your name is not yet written in the old histories. That can change.</p>
+          </div>
+          <div class="header-actions">
+            <div class="currency-pill"><span>◈</span><strong id="gold-count">0</strong><small>GOLD</small></div>
+            <div class="currency-pill ember-pill"><span>✦</span><strong id="shard-count">0</strong><small>ASH</small></div>
+          </div>
+        </section>
+        <div id="view-root" aria-live="polite"></div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div>
+  </div>
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <input type="file" id="import-save-input" accept="application/json,.json" hidden>
+  <script src="game.js"></script>
+  <script src="expansion.js"></script>
+  <script src="v030.js"></script>
+  <script src="v040.js"></script>
+  <script src="v050.js"></script>
+  <script src="v060.js"></script>
+  <script src="v070.js"></script>
+  <script src="v071.js"></script>
+  <script src="v080.js"></script>
+  <script src="v090.js"></script>
+  <script src="v091.js"></script>
+</body>
+</html>
