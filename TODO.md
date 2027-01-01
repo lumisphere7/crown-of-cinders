@@ -32,10 +32,8 @@
    - **Root cause:** `v070.js` capture-phase click listener stopped propagation before the bubble-phase tutorial listener could advance Step 2, and `paintTutorial()` never scrolled off-screen targets into view.
    - **Fix:** Switched the tutorial click listener to capture phase, auto-advances Step 2 when `player.combat` is active, scrolls off-screen targets into view once per step, and updates spotlight coordinates via `requestAnimationFrame`/scroll/resize.
 
-5. **Skill button stays clickable during enemy response phase**
-   - **What happens:** `Basic Commands` disable during `Enemy response`, but `Shieldbreaker` remained marked clickable in the DOM.
-   - **Where to look:** `game.js` / `expansion.js` / `v070.js` (combat action button rendering).
-   - **How to fix:** Apply the same `disabled` condition (phase guard / action lock) to all skill buttons as `Basic Commands`.
+5. ~~**Skill button stays clickable during enemy response phase**~~ *(Fixed)*
+   - **Fix:** Added `c.phase !== 'ready'` to the skill button `disabled` check in `v030.js` (and combined `turnBusy` + `phase !== 'ready'` in `expansion.js`). Also synced the live `v030.js` Waystation `Buy Draught` button to 25g and disabled during combat/travel/resting.
 
 6. **"New tab unlocked" popup queues late & is semi-transparent**
    - **What happens:** Lv2 (`Quest Ledger`, `Skill Grimoire`) and Lv3 (`Travel`) unlock popups did not fire immediately; they surfaced much later (after a defeat at Lv5) with a translucent background letting underlying buttons bleed through.
