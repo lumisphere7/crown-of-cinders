@@ -36,9 +36,7 @@
     p.deathWounds = Number(p.deathWounds || 0);
     p.tutorialComplete = p.tutorialComplete !== undefined ? p.tutorialComplete : (p.introSeen !== false);
     p.tutorialStep = Number(p.tutorialStep || 0);
-    // A closed browser can interrupt a timed animation. Resume that saved fight
-    // on a clean player turn instead of leaving its commands permanently locked.
-    if (p.combat) { p.combat.phase = 'ready'; delete p.combat.actionLabel; }
+    // Interrupted fights are reset once on startup (below), not on every render/log call.
     p.statsRecord ||= {};
     p.statsRecord.zonesVisited ||= ['greyfen'];
     p.statsRecord.killsByZone ||= {};
@@ -143,6 +141,7 @@
   );
 
   ensureSchema(player);
+  if (player?.combat) { player.combat.phase = 'ready'; delete player.combat.actionLabel; }
   app.settings ||= {};
   app.settings.uiScale = Number(app.settings.uiScale || 1.15);
   app.settings.theme ||= 'ember';

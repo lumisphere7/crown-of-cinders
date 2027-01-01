@@ -17,10 +17,9 @@
 ## P0: Quick Bug & Visual Sweep (Fix First — High Impact, Low Risk)
 
 ### Gameplay & Logic Bugs
-1. **Combat log mislabels every attack as `"Class technique deals X damage."`**
-   - **What happens:** Basic attacks, `Shieldbreaker`, and `Ember Strike!` all print `"Class technique deals X damage."` in the encounter log.
-   - **Where to look:** `v070.js` (combat log / attack wrapper) and `v090.js` (Ember Strike hook).
-   - **How to fix:** Pass or preserve the actual action type/name (`"Basic attack"`, `"Ember Strike"`, or the skill's name) instead of hard-coding `"Class technique"` in the log wrapper.
+1. ~~**Combat log mislabels every attack as `"Class technique deals X damage."`**~~ *(Fixed)*
+   - **Root cause:** `v030.js` `ensureSchema()` cleared `player.combat.actionLabel` and reset `phase='ready'` on every `render()`/`addLog()` call, turning live labels into `undefined` which `v040.js` replaced with `"Class technique"`.
+   - **Fix:** Moved the interrupted-fight reset out of `ensureSchema()` so it runs only once at startup.
 
 2. **Inventory item name / slot / icon mismatches**
    - **What happens:**
