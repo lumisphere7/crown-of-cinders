@@ -102,7 +102,7 @@
     {id:'blackspire_taken',name:'A Tower Finally Quiet',desc:'Defeat the Uncrowned Regent.',icon:'♜',rarity:'mythic',test:p=>(p.bestiary?.['The Uncrowned Regent']?.kills||0)>0},
     {id:'cinder_sovereign',name:'No Crown Above You',desc:'Defeat Avarr, the Cinder Sovereign.',icon:'♛',rarity:'mythic',test:p=>(p.bestiary?.['Avarr, the Cinder Sovereign']?.kills||0)>0},
     {id:'beyond_the_marches',name:'Beyond the Known Road',desc:'Visit all twelve charted regions.',icon:'⌖',rarity:'mythic',test:p=>(p.statsRecord?.zonesVisited||[]).filter(id=>REGION_IDS.includes(id)).length>=12},
-    {id:'master_of_disciplines',name:'A Discipline Refined',desc:'Learn a level 70 class technique.',icon:'✦',rarity:'epic',test:p=>(p.unlockedSkills||[]).some(id=>/_(10)$/.test(id))}
+    {id:'master_of_disciplines',name:'A Discipline Refined',desc:'Learn a level 70 technique.',icon:'✦',rarity:'epic',test:p=>(p.unlockedSkills||[]).some(id=>/_(10)$/.test(id))}
   );
   const fieldStudy = ACHIEVEMENTS.find(a=>a.id==='field_study');
   if(fieldStudy)fieldStudy.test=p=>Object.keys(p.bestiary||{}).length>=48;
@@ -116,7 +116,6 @@
     player.quests ||= {};
     ['veilmarket','blackspire','cinderthrone'].forEach(id=>{player.quests[id]??=0;});
     player.crownDust=Number(player.crownDust||0);
-    player.adminChanges ||= 0;
   }
   app.settings ||= {};
   app.settings.musicEnabled = app.settings.musicEnabled !== false;
@@ -329,8 +328,8 @@
   const oldUseSkill=window.useSkill;
   if(typeof oldUseSkill==='function'){
     window.useSkill=function(id){
-      const skill=(SKILLS[player?.classId]||[]).find(row=>row.id===id);
-      if(!skill){toast('That technique is not available in the current discipline.','bad');return;}
+      const skill=(window.allSkills?window.allSkills():[]).find(row=>row.id===id);
+      if(!skill){toast('That technique is not available.','bad');return;}
       if(!skill.name)skill.name=String(id).replace(/[_-]/g,' ');
       if(player?.combat)player.combat.actionLabel=skill.name;
       return oldUseSkill(id);
@@ -370,17 +369,6 @@
       <div class="settings-row"><div><div class="settings-name">Music arrangement</div><div class="settings-desc">Adaptive follows the location and combat state. You can also hold one arrangement.</div></div><select class="settings-select" id="music-mode-v040"><option value="adaptive">Adaptive</option><option value="exploration">Exploration</option><option value="combat">Battle</option><option value="mystery">Mystery / Deep Regions</option><option value="quiet">Quiet / Rest</option></select></div>
       <div class="pixel-presentation-note"><span class="pixel-swatch"></span><div><strong>Pixel Chronicle presentation</strong><p></p></div></div>`;
   }
-  function adminPanelMarkup(){return ''}
-  let adminUnlocked=false,adminUndoSnapshot=null;
-  async function hashKey(value){
-    if(!window.crypto?.subtle)throw new Error('Secure browser hashing is unavailable. Open the local game at 127.0.0.1 in a current browser.');
-    const bytes=new TextEncoder().encode(value);const digest=await window.crypto.subtle.digest('SHA-256',bytes);
-    return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
-  }
-  function rememberAdminState(label){return ''}
-  function adminRecord(text){return ''}
-  function numberField(id,fallback,max=999999999){const el=$(`#${id}`);const value=Number(el?.value);return Number.isFinite(value)?Math.min(max,Math.max(0,Math.floor(value))):fallback;}
-  function applyAdminOperation(operation){return ''}
   const settingsBeforeV040=window.openSettings;
   window.openSettings=function(){
     settingsBeforeV040?.();
@@ -391,7 +379,7 @@
     modal.querySelector('#music-volume')?.closest('.settings-row')?.remove();
     modal.querySelector('.pixel-presentation-note')?.remove();
     modal.querySelector('.settings-section-title')?.remove();
-    const block=document.createElement('div');block.innerHTML=musicSettingsMarkup()+adminPanelMarkup();
+    const block=document.createElement('div');block.innerHTML=musicSettingsMarkup();
     footer.insertAdjacentElement('beforebegin',block);
     const volume=$('#music-volume-v040');const label=$('#music-volume-label-v040');const toggle=$('#music-toggle-v040');const mode=$('#music-mode-v040');
     if(volume)volume.oninput=e=>{app.settings.musicVolume=Number(e.target.value);setMusicVolume(app.settings.musicVolume);if(label)label.textContent=`${Math.round(app.settings.musicVolume*100)}%`;};
@@ -399,22 +387,6 @@
     if(toggle)toggle.onclick=()=>{app.settings.musicEnabled=!app.settings.musicEnabled;saveApp();if(app.settings.musicEnabled)startMusic();else stopMusic();window.openSettings();};
     if(mode){mode.value=app.settings.musicMode||'adaptive';mode.onchange=e=>{app.settings.musicMode=e.target.value;setScene(chooseMusicScene());saveApp();toast('Soundtrack arrangement updated.','good');};}
   };
-
-  document.addEventListener('click',async event=>{
-    const control=event.target.closest('[data-coc-admin]');if(!control)return;
-    const operation=control.dataset.cocAdmin;
-    if(operation==='unlock'){
-      const input=$('#coc-admin-key'),message=$('#coc-admin-message');
-      try{
-        const digest=await hashKey(String(input?.value||''));
-        if(digest!==ADMIN_HASH){if(message)message.textContent='That key does not match. The console remains locked.';if(input){input.value='';input.focus();}playSound('hurt');return;}
-        adminUnlocked=true;window.openSettings();toast('Chronicler’s Console unlocked for this session.','good');
-      }catch(error){if(message)message.textContent=error.message||'Could not verify the access key.';}
-      return;
-    }
-    event.preventDefault();event.stopPropagation();applyAdminOperation(operation);
-    if(operation!=='lock'&&operation!=='undo'&&operation!=='export')window.openSettings();
-  });
 
   // Make the new endgame currency visible in the inventory's currency ledger.
   const priorInventoryRenderer=window.renderInventory;

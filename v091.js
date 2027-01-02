@@ -18,7 +18,7 @@ document.head.append(st);
 const SLOT_ICO={weapon:'⚔️',helm:'🪖',chest:'🛡️',gloves:'🧤',legs:'👖',boots:'🥾',amulet:'📿',ring1:'💍',ring2:'💍',relic:'🔮',consumable:'🧪',food:'🍲',material:'📦'};
 const MAT_ICO={ore:'⛏️',wood:'🪵',herb:'🌿'};
 const ICON=[[/brigandine|cuirass|hauberk|mantle|warcoat|chest|armor|mail|robe|vest|plate|coat|jerkin/i,'🛡️'],[/axe|hatchet|cleaver/i,'🪓'],[/\bbow|longbow|shortbow/i,'🏹'],[/staff|wand|\brod\b|tome|scepter/i,'🪄'],[/dagger|knife|fang|shiv|edge/i,'🗡️'],[/hammer|mace|maul|club/i,'🔨'],[/spear|lance|pike|halberd|glaive/i,'🔱'],[/sword|blade|saber/i,'⚔️'],[/helm|hood|\bcap\b|mask|circlet|coif|visor|crown/i,'🪖'],[/glove|gauntlet|grip|handguard/i,'🧤'],[/warboot|boot|sabaton|tread|marcher/i,'🥾'],[/greave|legging|trouser|tasset|cuisse|\blegs?\b/i,'👖'],[/\bring|signet|\bband\b|\bseal\b/i,'💍'],[/amulet|pendant|charm|talisman|torque|reliquary/i,'📿'],[/relic|\borb\b|idol|shard|effigy/i,'🔮'],[/potion|draught|tonic|elixir|flask/i,'🧪'],[/\biron\b|\bore\b|silver|copper|gold|stone/i,'⛏️'],[/\bmoss\b|\bmint\b|herb|pepper|nightcap|flower|leaf/i,'🌿'],[/wood|bark|timber|log/i,'🪵']];
-const FOE=[[/hound|wolf/i,'🐺'],[/wisp|wraith|shade|ghost|spirit|echo/i,'👻'],[/knight|warden|sentinel/i,'🛡️'],[/spider|weaver/i,'🕷️'],[/\brat/i,'🐀'],[/serpent|wyrm|drake|dragon/i,'🐉'],[/bone|grave|revenant|dead|husk/i,'💀'],[/scavenger|\bbandit\b|thief|\bbrigand\b/i,'🥷'],[/golem|stone|colossus/i,'🗿'],[/witch|cantor|priest|mage|seer|acolyte/i,'🧙'],[/boar/i,'🐗'],[/crow|raven/i,'🦅']];
+const FOE=[[/hound|wolf/i,'🐺'],[/wisp|wraith|shade|ghost|spirit|echo/i,'🕯️'],[/knight|warden|sentinel/i,'🛡️'],[/spider|weaver/i,'🕷️'],[/\brat/i,'🐀'],[/serpent|wyrm|drake|dragon/i,'🐉'],[/bone|grave|revenant|dead|husk/i,'💀'],[/scavenger|\bbandit\b|thief|\bbrigand\b/i,'🥷'],[/golem|stone|colossus/i,'🗿'],[/witch|cantor|priest|mage|seer|acolyte/i,'🧙'],[/boar/i,'🐗'],[/crow|raven/i,'🦅']];
 const pick=(l,s)=>l.find(x=>x[0].test(s||''))?.[1];
 function itemObjFor(box){
   const eqSlot=box?.dataset?.v070Slot;
@@ -34,22 +34,22 @@ function art(){
     if(img.closest('.v060-map-viewport')||(activeTab==='travel'&&img.closest('#view-root')))return;
     const box=img.closest('.combatant,.equipped-tile,.item-row,.v070-shop-offer,article,li,button')||img.parentElement;
     const name=box.querySelector('.equipped-name,.item-name,strong,h2,h3,span')?.textContent||img.alt;
-    let icon;
-    if(img.closest('.combatant')){
-      icon=img.closest('.enemy-combatant')?pick(FOE,name)||'👹':'🧝';
+    const s=document.createElement('span');s.className='v91-ico';s.title=name||'';
+    if(typeof window.v93IconMarkup==='function'){
+      const key=img.closest('.combatant')
+        ?window.v93KeyForCombatant(!!img.closest('.enemy-combatant'),name)
+        :window.v93KeyForItem(itemObjFor(box),name,img.src);
+      s.innerHTML=window.v93IconMarkup(key);
+      s.dataset.v93Svg='1';
+      s.dataset.v93Key=key;
     } else {
       const it=itemObjFor(box);
       const isWeapon=it?.slot==='weapon';
-      icon=(isWeapon?pick(ICON,it.name):null)
-        ||(it?.kind&&MAT_ICO[it.kind])
-        ||(it?.slot&&SLOT_ICO[it.slot])
-        ||(it?.type&&SLOT_ICO[it.type])
-        ||pick(ICON,name)
-        ||pick(FOE,name)
-        ||pick(ICON,img.src)
-        ||'✦';
+      s.textContent=img.closest('.combatant')
+        ?(img.closest('.enemy-combatant')?pick(FOE,name)||'!':'+')
+        :((isWeapon?pick(ICON,it.name):null)||(it?.kind&&MAT_ICO[it.kind])||(it?.slot&&SLOT_ICO[it.slot])||(it?.type&&SLOT_ICO[it.type])||pick(ICON,name)||pick(FOE,name)||pick(ICON,img.src)||'+');
     }
-    const s=document.createElement('span');s.className='v91-ico';s.textContent=icon;s.title=name||'';img.replaceWith(s);
+    img.replaceWith(s);
   });
 }
 
@@ -83,7 +83,7 @@ function badge(){
   if(activeTab==='inventory')player.seenItems=ids;
   q('.nav-button[data-tab=inventory]')?.classList.toggle('v91-new',ids.some(i=>!player.seenItems.includes(i)));
 }
-const sweep=()=>{if(!player)return;tag();art();tabs();log();badge();};
+const sweep=()=>{tabs();if(!player)return;tag();art();log();badge();};
 const or=window.render;window.render=(...a)=>{or(...a);sweep();};
 new MutationObserver(sweep).observe(document.body,{childList:true,subtree:true});
 
@@ -97,18 +97,25 @@ const ov=window.victory;window.victory=(...a)=>{
   ov(...a);
   qa('.v9-scene').forEach(n=>n.remove());
   const d=document.createElement('div');d.className='v9-scene'+(player.autoCombat?' mini':'');
-  d.innerHTML='<div class="v9-card"><div class="v9-em">👑</div><h3>Victory</h3><p></p></div>';
+  d.innerHTML=`<div class="v9-card"><div class="v9-em" data-v93-svg="1">${typeof window.v93IconMarkup==='function'?window.v93IconMarkup('crown','v93-em-svg'):''}</div><h3>Victory</h3><p></p></div>`;
   d.querySelector('p').textContent=`${name} has fallen.`;document.body.append(d);
   let n=0;const t=setInterval(()=>{
     if(player.combat===f&&++n<60)return;clearInterval(t);
-    const max=derived().maxHp,heal=Math.max(0,Math.min(max-player.hp,Math.round(max*(8+42*Math.min(player.level,1000)/1000)/100)));player.hp+=heal;
+    const max=derived().maxHp,healPct=window.COC_BALANCE?.postWinHealPct?window.COC_BALANCE.postWinHealPct(player.level):(12+38*Math.min(player.level,1000)/1000)/100;const heal=Math.max(0,Math.min(max-player.hp,Math.round(max*healPct)));player.hp+=heal;
     const p=document.createElement('p');p.textContent=[player.gold>gold&&`+${player.gold-gold} gold`,player.level>lv?`Level ${player.level}`:player.xp>xp&&`+${player.xp-xp} XP`,heal&&`+${heal} HP`,...player.inventory.filter(i=>!had.has(i.id)).map(i=>i.name)].filter(Boolean).join(' · ');
     d.firstChild.append(p);saveApp();window.render();setTimeout(()=>{d.remove();window.v9FlushScenes?.();},900);
   },80);
 };
 
-window.COC_UPDATES?.unshift({version:'0.9.1',date:'December 31, 2026',tag:'Fixes and a clearer look',safe:['Emblems replace artwork outside the travel map.','Ten equipment rarities with auras.','Health returns after each win.','Victory appears at once.','New item marker, new item details, 10 starting draughts.','No gear changes mid-fight. Tutorial and locked tab fixes.'],spoilers:[]});
-window.COC_VERSION='0.9.1';document.title='Crown of Cinders · v0.9.1';
-const s=q('.build-stamp span');if(s)s.textContent='v0.9.1';
+window.COC_UPDATES?.unshift({version:'0.9.2',date:'January 1, 2027',tag:'Balance, Bloodlines, Wayfarer & Local Saves',safe:[
+  'Classless Wayfarer: starting class choice removed; all weapons, Combat Doctrines (Lv 60), and techniques/spells across all four schools are open to everyone. Staffs and wands now scale with Magic. Existing saves migrate automatically to Wayfarer while keeping your level, stats, skills, and gear.',
+  'Bloodline Evolution Tree: every traveler starts Human and can unlock then absorb the eight remaining bloodlines for permanent, stacking bonuses while evolving ancestral branches.',
+  'Deterministic K1/K2 scaling: removed Veyrath player-relative rubber-banding, smoothed the K1→K2 XP cliff, softened the Greyfen→Drowned Chapel damage spike, and added shared balance curves ready for K3–K10.',
+  'Local file saves: progress now writes atomically to data/save.json on your machine (when run with node server.js) with localStorage fallback and JSON export/import preserved.',
+  'Visual & UI fixes: fixed duplicate Sigils pills (now C. SIGILS / V. SIGILS), Settings modal overflow, Notification Center clipping, toast stacking, Forgotten Parchment (sepia) light theme, pre-creation sidebar leak, Customize Tabs labels/arrows, Update Log versioning, Travel map pins/labels, Journal region names, a/an grammar, and combat emblems.',
+  'Cleanup: removed dead Chronicler Console hooks and styles, aligned delve rarity caps, and refreshed release checks.'
+],spoilers:[]});
+window.COC_VERSION='0.9.2';document.title='Crown of Cinders · v0.9.2';
+const s=q('.build-stamp span');if(s)s.textContent='v0.9.2';
 window.render();
 })();

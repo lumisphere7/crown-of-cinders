@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.4.0';
+  const VERSION = '0.3.0';
   const $ = (s, root=document) => root.querySelector(s);
   const $$ = (s, root=document) => [...root.querySelectorAll(s)];
   const escapeText = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -22,7 +22,7 @@
     veilmarket:[35,80], blackspire:[60,80], cinderthrone:[85,80]
   };
   Object.assign(WORLD_POINTS,{greyfen:[10,20],chapel:[35,20],blackroot:[60,20],cinderwatch:[85,20]});
-  const RARITY_ORDER = ['mythic','legendary','epic','rare','uncommon','common'];
+  const RARITY_ORDER = ['cataclysm','immortal','divine','ancient','prismatic','mythical','mythic','legendary','epic','rare','uncommon','common'];
   const SLOT_LABELS = {weapon:'Weapon',helm:'Head',chest:'Chest',gloves:'Hands',legs:'Legs',boots:'Feet',amulet:'Amulet',ring1:'Ring I',ring2:'Ring II',relic:'Relic',consumable:'Utility'};
   const SLOT_SYMBOLS = {weapon:'⚔',helm:'♜',chest:'⛨',gloves:'♧',legs:'▤',boots:'⌑',amulet:'◈',ring1:'◉',ring2:'◉',relic:'✧',consumable:'✒'};
 
@@ -143,7 +143,7 @@
   ensureSchema(player);
   if (player?.combat) { player.combat.phase = 'ready'; delete player.combat.actionLabel; }
   app.settings ||= {};
-  app.settings.uiScale = Number(app.settings.uiScale || 1.15);
+  app.settings.uiScale = Number(app.settings.uiScale || 1.0);
   app.settings.theme ||= 'ember';
   app.settings.combatTempo ||= 'measured';
   app.settings.musicEnabled = app.settings.musicEnabled !== false;
@@ -333,13 +333,13 @@
   if (typeof oldAddLog==='function') {
     window.addLog=function(text,cls=''){
       oldAddLog(text,cls);
-      if(player){ensureSchema(player);const c=player.combat;player.combatArchive.unshift({text:String(text),cls,enemy:c?.enemy?.name||'Field record',zone:c?.enemy?.zoneId||player.currentZone,at:Date.now()});player.combatArchive=player.combatArchive.slice(0,1000);}
+      if(player){ensureSchema(player);const c=player.combat;player.combatArchive.unshift({text:String(text),cls,enemy:c?.enemy?.name||'Field record',zone:c?.enemy?.zoneId||player.currentZone,at:Date.now()});player.combatArchive=player.combatArchive.slice(0,5000);}
     };
   }
   const oldStartEncounter=window.startEncounter;
   window.startEncounter=function(boss=false){
     oldStartEncounter(boss);
-    if(player?.combat){ensureSchema(player);const e=player.combat.enemy;player.combatArchive.unshift({text:`Encounter began: ${e.name}${boss?' (guardian)':''}.`,cls:'log-rare',enemy:e.name,zone:e.zoneId||player.currentZone,at:Date.now()});player.combatArchive=player.combatArchive.slice(0,1000);}
+    if(player?.combat){ensureSchema(player);const e=player.combat.enemy;player.combatArchive.unshift({text:`Encounter began: ${e.name}${boss?' (guardian)':''}.`,cls:'log-rare',enemy:e.name,zone:e.zoneId||player.currentZone,at:Date.now()});player.combatArchive=player.combatArchive.slice(0,5000);}
   };
   const oldVictory=window.victory;
   window.victory=function(){
@@ -377,17 +377,17 @@
 
   // Skill UI explicitly distinguishes learned, locked, and ready-to-learn nodes.
   window.renderSkills=function(){
-    const skills=SKILLS[player.classId]||[];
+    const skills=window.allSkills?window.allSkills():[];
     const learnable=skills.filter(s=>!player.unlockedSkills.includes(s.id)&&player.level>=s.level&&player.skillPoints>=s.cost);
     const learned=player.unlockedSkills.length;
     const cards=skills.map(s=>{
       const known=player.unlockedSkills.includes(s.id),can=!known&&player.level>=s.level&&player.skillPoints>=s.cost;
       const state=known?'LEARNED':can?'READY TO LEARN':player.level<s.level?`REQUIRES LEVEL ${s.level}`:`NEEDS ${s.cost} SP`;
-      return `<div class="skill-card ${known?'learned':''} ${can?'available':''} ${!known&&!can?'locked':''}" title="${escapeText(s.desc)}"><div class="skill-icon">${s.icon}</div><div class="skill-name">${escapeText(s.name)}</div><div class="skill-description">${escapeText(s.desc)}</div><div class="skill-requirements">${s.type.toUpperCase()} · LEVEL ${s.level} · ${s.cost} SP${s.mana?` · ${s.mana} MANA`:''}${s.cooldown?` · ${s.cooldown} TURN CD`:''}</div><div class="skill-footer"><span class="${can?'learnable-label':''}">${state}</span>${known?'<span class="tag">KNOWN</span>':`<button class="button small ${can?'learn-button':'secondary'}" data-buy-skill="${s.id}" ${can?'':'disabled'}>${can?'Learn now':'Locked'}</button>`}</div></div>`;
+      return `<div class="skill-card ${known?'learned':''} ${can?'available':''} ${!known&&!can?'locked':''}" title="${escapeText(s.desc)}"><div class="skill-icon">${s.icon}</div><div class="skill-name">${escapeText(s.name)}</div><div class="skill-description">${escapeText(s.desc)}</div><div class="skill-requirements">${escapeText((s.schoolLabel||'').toUpperCase())} · ${s.type.toUpperCase()} · LV ${s.level} · ${s.cost} SP${s.mana?` · ${s.mana} MANA`:''}${s.cooldown?` · ${s.cooldown}T CD`:''}</div><div class="skill-footer"><span class="${can?'learnable-label':''}">${state}</span>${known?'<span class="tag">KNOWN</span>':`<button class="button small ${can?'learn-button':'secondary'}" data-buy-skill="${s.id}" ${can?'':'disabled'}>${can?'Learn now':'Locked'}</button>`}</div></div>`;
     }).join('');
-    return `<div class="skill-overview"><div class="skill-overview-copy"><div class="eyebrow">${escapeText(CLASSES[player.classId].subtitle.toUpperCase())}</div><h2>${escapeText(CLASSES[player.classId].name)} Discipline</h2><p>Skills are earned as your character grows. Learned passives remain active; active techniques become combat commands.</p></div><div class="skill-overview-stats"><div><strong>${learned}</strong><span>LEARNED</span></div><div><strong>${player.skillPoints}</strong><span>SKILL POINTS</span></div><div><strong>${learnable.length}</strong><span>READY NOW</span></div></div></div>
-      ${learnable.length?`<div class="learn-alert"><span class="learn-alert-icon">✦</span><div><strong>${learnable.length} skill${learnable.length===1?'':'s'} ready to learn</strong><p>You have the level and points required. Choose a node below to add it to your build.</p></div></div>`:'<div class="notice">No new skills are ready yet. Level up and earn skill points to open the next nodes.</div>'}
-      <div class="section-heading"><h2>CLASS SKILL TREE</h2><span>${skills.length} known disciplines in this branch</span></div><div class="skill-grid">${cards}</div><div class="notice">Future class evolutions will branch from these starting disciplines. Skills and specializations will continue to expand without requiring a character reset.</div>`;
+    return `<div class="skill-overview"><div class="skill-overview-copy"><div class="eyebrow">UNBOUND GRIMOIRE</div><h2>Techniques &amp; Spells</h2><p>No class binds your build. Mix martial strikes, arcane spells, shadow finishers, and covenant rites freely. Staffs and wands scale with Magic.</p></div><div class="skill-overview-stats"><div><strong>${learned}</strong><span>LEARNED</span></div><div><strong>${player.skillPoints}</strong><span>SKILL POINTS</span></div><div><strong>${learnable.length}</strong><span>READY NOW</span></div></div></div>
+      ${learnable.length?`<div class="learn-alert"><span class="learn-alert-icon">✦</span><div><strong>${learnable.length} skill${learnable.length===1?'':'s'} ready to learn</strong><p>Choose any unlocked node below to add it to your build.</p></div></div>`:'<div class="notice">Level up and earn skill points to unlock additional techniques.</div>'}
+      <div class="section-heading"><h2>ALL SKILLS</h2><span>${skills.length} total nodes across all four traditions</span></div><div class="skill-grid">${cards}</div>`;
   };
 
   // Attribute quick-spend controls now sit inline beside each normal + button.
@@ -496,15 +496,17 @@
     if(!match)return;
     const boss=!!match.boss;const table=enemyDropTable(match.name,boss);const record=player.bestiary?.[match.name]||{seen:0,kills:0};
     const isK2=/sablecrossing|gallowsreach|mourningcourt|sundervale|blackconcord|lastdawn/.test(match.zoneId);
+    const icoHtml=(slot,rarity,label)=>typeof window.v93IconMarkup==='function'?`<span class="v91-ico" data-v93-svg="1">${window.v93IconMarkup(window.v93KeyForItem({slot,rarity,name:label},label,''))}</span>`:pixelItemIcon(slot,rarity);
     const items=table.map(entry=>{
       const found=!!player.itemFinds?.[entry.name];
       const shownRarity=isK2?({epic:'legendary',mythic:'mythical'}[entry.rarity]||entry.rarity):({epic:'rare',legendary:'rare',mythic:'rare',mythical:'rare'}[entry.rarity]||entry.rarity);
-      return `<div class="codex-drop-row ${found?'found':'unfound'}"><div class="codex-drop-icon">${pixelItemIcon(entry.slot,shownRarity)}</div><div class="codex-drop-copy"><strong class="rarity-${shownRarity}">${escapeText(entry.name)}</strong><small>${escapeText(SLOT_LABELS[entry.slot])} · ${shownRarity.toUpperCase()}</small></div><div class="codex-drop-rate">${entry.chance.toFixed(1)}%<small>${found?`FOUND ×${player.itemFinds[entry.name]}`:'NOT FOUND'}</small></div></div>`;
+      return `<div class="codex-drop-row ${found?'found':'unfound'}" data-r="${shownRarity}"><div class="codex-drop-icon">${icoHtml(entry.slot,shownRarity,entry.name)}</div><div class="codex-drop-copy"><strong class="rarity-${shownRarity}">${escapeText(entry.name)}</strong><small>${escapeText(SLOT_LABELS[entry.slot])} · ${shownRarity.toUpperCase()}</small></div><div class="codex-drop-rate">${entry.chance.toFixed(1)}%<small>${found?`FOUND ×${player.itemFinds[entry.name]}`:'NOT FOUND'}</small></div></div>`;
     }).join('');
     const sealFound=!!player.itemFinds?.['Namewright’s Seal'];
-    const specialDrop=`<div class="codex-drop-row ${sealFound?'found':'unfound'}"><div class="codex-drop-icon">${pixelItemIcon('consumable','legendary')}</div><div class="codex-drop-copy"><strong class="rarity-legendary">Namewright’s Seal</strong><small>Utility · LEGENDARY · only rolls when enemy level is 10+</small></div><div class="codex-drop-rate">0.18%<small>${sealFound?`FOUND ×${player.itemFinds['Namewright’s Seal']}`:'NOT FOUND'}</small></div></div>`;
+    const specialDrop=`<div class="codex-drop-row ${sealFound?'found':'unfound'}" data-r="legendary"><div class="codex-drop-icon">${icoHtml('consumable','legendary','Namewright’s Seal')}</div><div class="codex-drop-copy"><strong class="rarity-legendary">Namewright’s Seal</strong><small>Utility · LEGENDARY · only rolls when enemy level is 10+</small></div><div class="codex-drop-rate">0.18%<small>${sealFound?`FOUND ×${player.itemFinds['Namewright’s Seal']}`:'NOT FOUND'}</small></div></div>`;
     const chance=boss?'100% total equipment chance':'66% total equipment chance';
-    $('#modal').innerHTML=`<div class="eyebrow">FIELD BESTIARY · ${escapeText(match.type)}</div><div class="codex-enemy-head">${pixelSprite(spriteKind(match),'codex-enemy-sprite')}<div><h2>${escapeText(match.name)}</h2><p class="modal-intro">${escapeText(match.desc)}</p></div></div><div class="kv-grid"><div class="kv"><div class="kv-label">Sighted</div><div class="kv-value">${record.seen||0}</div></div><div class="kv"><div class="kv-label">Defeated</div><div class="kv-value">${record.kills||0}</div></div><div class="kv"><div class="kv-label">Region</div><div class="kv-value">${escapeText(ZONES[match.zoneId].name)}</div></div><div class="kv"><div class="kv-label">Threat</div><div class="kv-value">${ZONES[match.zoneId].min}–${ZONES[match.zoneId].max}</div></div></div><div class="divider"></div><div class="codex-loot-heading"><div class="panel-kicker">KNOWN EQUIPMENT DROPS</div><span class="tag">${chance}</span></div><p class="small-text muted">Each listed percentage is the chance of that specific item dropping from one victory. Items not yet found remain recorded here, so you can decide whether a hunt is worth repeating.</p><div class="codex-drop-list">${items}${specialDrop}</div><div class="notice">The catalogue is enemy-specific. Guardian tables always award one listed equipment piece; ordinary enemies have a 34% chance to leave none. The Namewright’s Seal is a separate, additional 0.18% roll when the enemy is level 10 or higher.</div><div class="modal-footer"><button class="button" id="close-bestiary-v030">Close</button></div>`;
+    const foeIco=typeof window.v93IconMarkup==='function'?`<span class="v91-ico" style="width:68px;height:68px;border:2px solid var(--red)" data-v93-svg="1">${window.v93IconMarkup(window.v93KeyForCombatant(true,match.name))}</span>`:pixelSprite(spriteKind(match),'codex-enemy-sprite');
+    $('#modal').innerHTML=`<div class="eyebrow">FIELD BESTIARY · ${escapeText(match.type)}</div><div class="codex-enemy-head">${foeIco}<div><h2>${escapeText(match.name)}</h2><p class="modal-intro">${escapeText(match.desc)}</p></div></div><div class="kv-grid"><div class="kv"><div class="kv-label">Sighted</div><div class="kv-value">${record.seen||0}</div></div><div class="kv"><div class="kv-label">Defeated</div><div class="kv-value">${record.kills||0}</div></div><div class="kv"><div class="kv-label">Region</div><div class="kv-value">${escapeText(ZONES[match.zoneId].name)}</div></div><div class="kv"><div class="kv-label">Threat</div><div class="kv-value">${ZONES[match.zoneId].min}–${ZONES[match.zoneId].max}</div></div></div><div class="divider"></div><div class="codex-loot-heading"><div class="panel-kicker">KNOWN EQUIPMENT DROPS</div><span class="tag">${chance}</span></div><p class="small-text muted">Each listed percentage is the chance of that specific item dropping from one victory. Items not yet found remain recorded here, so you can decide whether a hunt is worth repeating.</p><div class="codex-drop-list">${items}${specialDrop}</div><div class="notice">The catalogue is enemy-specific. Guardian tables always award one listed equipment piece; ordinary enemies have a 34% chance to leave none. The Namewright’s Seal is a separate, additional 0.18% roll when the enemy is level 10 or higher.</div><div class="modal-footer"><button class="button" id="close-bestiary-v030">Close</button></div>`;
     $('#modal-backdrop').classList.remove('hidden');$('#close-bestiary-v030').onclick=()=>$('#modal-backdrop').classList.add('hidden');
   };
 
@@ -518,9 +520,9 @@
     const z=ZONES[player.currentZone],c=player.combat,d=derived();
     const threats=z.enemies.map(e=>{const seen=player.bestiary?.[e.name];return `<button class="enemy-list-item enemy-inspect" data-inspect-enemy="${escapeText(e.name)}"><span>${escapeText(e.name)}</span><span>${seen?`${seen.kills||0} defeated`:'Undiscovered drop table'}</span></button>`;}).join('');
     const bossRecord=player.bestiary?.[z.boss.name];
-    const skills=(SKILLS[player.classId]||[]).filter(s=>s.type==='Active'&&player.unlockedSkills.includes(s.id)).map(s=>{const cd=c?.cooldowns?.[s.id]||0;const disabled=!c||c.phase!=='ready'||cd>0||player.mana<(s.mana||0);return `<button class="button skill-combat-button" data-skill="${s.id}" ${disabled?'disabled':''} title="${escapeText(s.desc)}"><strong>${s.icon} ${escapeText(s.name)}</strong><small>${s.mana||0} MANA · ${cd?`RECOVERY ${cd}`:'READY'}</small></button>`;}).join('');
+    const skills=(window.allSkills?window.allSkills():[]).filter(s=>s.type==='Active'&&player.unlockedSkills.includes(s.id)).map(s=>{const cd=c?.cooldowns?.[s.id]||0;const disabled=!c||c.phase!=='ready'||cd>0||player.mana<(s.mana||0);return `<button class="button skill-combat-button" data-skill="${s.id}" ${disabled?'disabled':''} title="${escapeText(s.desc)}"><strong>${s.icon} ${escapeText(s.name)}</strong><small>${s.mana||0} MANA · ${cd?`RECOVERY ${cd}`:'READY'}</small></button>`;}).join('');
     const result=player.lastCombatResult?`<div class="combat-result ${player.lastCombatResult.type}"><strong>${escapeText(player.lastCombatResult.title)}</strong><span>${escapeText(player.lastCombatResult.text)}</span><button class="text-link" data-action="dismiss-result">Dismiss</button></div>`:'';
-    const combat=c?`<div class="combat-layout"><div class="panel battle-scene ${c.phase==='player'?'action-player':c.phase==='enemy'?'action-enemy':''}"><div class="battle-topline"><span>${escapeText(z.name)}</span><span>${c.enemy.boss?'REGIONAL GUARDIAN':'HOSTILE CONTACT'} · ROUND ${c.round+1}</span></div><div class="pixel-battle-stage"><div class="combatant hero-combatant ${c.phase==='player'?'sprite-swing':''}">${pixelSprite('hero','battle-sprite')}<span>${escapeText(player.name)}</span><small>YOU</small></div><div class="battle-divider-mark">VS</div><div class="combatant enemy-combatant ${c.phase==='player'?'sprite-hit':c.phase==='enemy'?'sprite-lunge':''}">${pixelSprite(spriteKind(c.enemy),'battle-sprite')}<span>${escapeText(c.enemy.name)}</span><small>${escapeText(c.enemy.type)}</small></div><div class="battle-impact">${c.phase==='player'?'STRIKE IN MOTION':c.phase==='enemy'?'INCOMING ATTACK':'AWAITING COMMAND'}</div></div><div class="enemy-subtitle">LEVEL ${c.enemy.level} · <button class="text-link" data-inspect-enemy="${escapeText(c.enemy.name)}">Inspect enemy & exact drops</button></div>${healthBar('ENEMY VITALITY',c.enemy.hp,c.enemy.maxHp,'hp')}<div id="combat-action-clock" class="combat-action-clock"><div class="clock-label"><span id="combat-clock-label">${c.phase==='enemy'?'Enemy action':'Action ready'}</span><strong id="combat-clock-seconds"></strong></div><div class="clock-track"><i id="combat-clock-fill" style="width:0%"></i></div></div><div class="divider"></div><div class="player-vitals">${healthBar('YOUR HEALTH',player.hp,d.maxHp,'hp')}${healthBar('YOUR MANA',player.mana,d.maxMana,'mana')}</div><div class="combat-command-heading">BASIC COMMANDS</div><div class="combat-actions"><button class="button" data-action="attack" ${c.phase!=='ready'?'disabled':''}>⚔ Basic attack</button><button class="button secondary" data-action="guard" ${c.phase!=='ready'?'disabled':''}>⛨ Guard</button><button class="button secondary" data-action="potion" ${c.phase!=='ready'||!player.potions?'disabled':''}>✚ Draught (${player.potions})</button><button class="button ghost" data-action="retreat" ${c.phase==='player'||c.phase==='enemy'?'disabled':''}>Retreat</button></div><div class="combat-command-heading">CLASS TECHNIQUES</div><div class="combat-skill-grid">${skills||'<p class="small-text muted">No active techniques learned.</p>'}</div><div class="auto-row"><div class="toggle-label"><span class="toggle ${player.autoCombat?'on':''}" data-action="toggle-auto" role="switch" aria-checked="${!!player.autoCombat}"></span>Optional auto-combat</div><span class="tag">${!c.phase||c.phase==='ready'?'YOUR TURN':c.phase.toUpperCase()}</span></div></div><div class="panel"><div class="panel-header"><div class="panel-title">CURRENT ENCOUNTER</div><span class="panel-kicker">Live field record</span></div><div class="panel-body"><div class="battle-log">${(c.log||[]).map(l=>`<p class="${escapeText(l.cls||'')}">${escapeText(l.text)}</p>`).join('')}</div><div class="small-text muted" style="margin-top:9px">Commands resolve over time. Your action is shown before the enemy responds.</div></div></div></div>`:
+    const combat=c?`<div class="combat-layout"><div class="panel battle-scene ${c.phase==='player'?'action-player':c.phase==='enemy'?'action-enemy':''}"><div class="battle-topline"><span>${escapeText(z.name)}</span><span>${c.enemy.boss?'REGIONAL GUARDIAN':'HOSTILE CONTACT'} · ROUND ${c.round+1}</span></div><div class="pixel-battle-stage"><div class="combatant hero-combatant ${c.phase==='player'?'sprite-swing':''}">${pixelSprite('hero','battle-sprite')}<span>${escapeText(player.name)}</span><small>YOU</small></div><div class="battle-divider-mark">VS</div><div class="combatant enemy-combatant ${c.phase==='player'?'sprite-hit':c.phase==='enemy'?'sprite-lunge':''}">${pixelSprite(spriteKind(c.enemy),'battle-sprite')}<span>${escapeText(c.enemy.name)}</span><small>${escapeText(c.enemy.type)}</small></div><div class="battle-impact">${c.phase==='player'?'STRIKE IN MOTION':c.phase==='enemy'?'INCOMING ATTACK':'AWAITING COMMAND'}</div></div><div class="enemy-subtitle">LEVEL ${c.enemy.level} · <button class="text-link" data-inspect-enemy="${escapeText(c.enemy.name)}">Inspect enemy & exact drops</button></div>${healthBar('ENEMY VITALITY',c.enemy.hp,c.enemy.maxHp,'hp')}<div id="combat-action-clock" class="combat-action-clock"><div class="clock-label"><span id="combat-clock-label">${c.phase==='enemy'?'Enemy action':'Action ready'}</span><strong id="combat-clock-seconds"></strong></div><div class="clock-track"><i id="combat-clock-fill" style="width:0%"></i></div></div><div class="divider"></div><div class="player-vitals">${healthBar('YOUR HEALTH',player.hp,d.maxHp,'hp')}${healthBar('YOUR MANA',player.mana,d.maxMana,'mana')}</div><div class="combat-command-heading">BASIC COMMANDS</div><div class="combat-actions"><button class="button" data-action="attack" ${c.phase!=='ready'?'disabled':''}>Basic attack</button><button class="button secondary" data-action="guard" ${c.phase!=='ready'?'disabled':''}>Guard</button><button class="button secondary" data-action="potion" ${c.phase!=='ready'||!player.potions?'disabled':''}>Draught (${player.potions})</button><button class="button ghost" data-action="retreat">Retreat</button></div><div class="combat-command-heading">TECHNIQUES &amp; SPELLS</div><div class="combat-skill-grid">${skills||'<p class="small-text muted">No active techniques learned.</p>'}</div><div class="auto-row"><div class="toggle-label"><span class="toggle ${player.autoCombat?'on':''}" data-action="toggle-auto" role="switch" aria-checked="${!!player.autoCombat}"></span>Optional auto-combat</div><span class="tag">${!c.phase||c.phase==='ready'?'YOUR TURN':c.phase.toUpperCase()}</span></div></div><div class="panel"><div class="panel-header"><div class="panel-title">CURRENT ENCOUNTER</div><span class="panel-kicker">Live field record</span></div><div class="panel-body"><div class="battle-log">${(c.log||[]).map(l=>`<p class="${escapeText(l.cls||'')}">${escapeText(l.text)}</p>`).join('')}</div><div class="small-text muted" style="margin-top:9px">Commands resolve over time. Your action is shown before the enemy responds.</div></div></div></div>`:
       `<div class="panel encounter-ready"><div class="panel-body"><div class="encounter-ready-art">${pixelSprite(spriteKind(z.enemies[0]),'idle-sprite')}</div><div class="eyebrow">FIELD QUIET</div><h2>No one has stepped onto the road yet.</h2><p>Choose when to make contact. Study the regional threats first, then begin an encounter or challenge the guardian once it has been drawn out.</p><div class="button-row"><button class="button" data-action="encounter" ${player.travel?'disabled':''}>Seek an encounter</button><button class="button secondary" data-action="boss" ${(player.statsRecord.killsByZone?.[player.currentZone]||0)<5||player.travel?'disabled':''}>Challenge guardian</button></div></div></div>`;
     const restCost=Math.max(10,player.level*8);const resting=window.__cocResting===true;
     const restPanel=`<div class="panel waystation-panel"><div class="panel-header"><div class="panel-title">WAYSTATION</div><span class="panel-kicker">Rest and resupply</span></div><div class="panel-body"><p>A clean fire, a roof without holes, and two hours without watching the treeline. The Marches rarely offer more.</p><div class="button-row"><button class="button secondary" data-action="rest" ${c||player.travel||player.gold<restCost||resting?'disabled':''}>${resting?'Resting…':`Rest · ${restCost} gold`}</button><button class="button secondary" data-action="buy-potion" ${c||player.travel||resting||player.gold<25?'disabled':''}>Buy Draught · 25 gold</button></div>${resting?'<div class="rest-progress-track"><i id="rest-progress-fill"></i></div><small id="rest-progress-copy">Taking a moment to recover…</small>':''}<div class="small-text muted">Supplies: ${player.potions} draught(s) · A rest restores health, mana, and one death wound.</div></div></div>`;
@@ -676,12 +678,14 @@
   function positionTutorialSpotlight(target){
     const spot=$('#coc-tutorial-spotlight');
     if(!spot||!target)return;
+    const zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
     const r=target.getBoundingClientRect();
+    if(r.width===0&&r.height===0){spot.style.display='none';return;}
     spot.style.display='block';
-    spot.style.left=`${Math.max(4,r.left-5)}px`;
-    spot.style.top=`${Math.max(4,r.top-5)}px`;
-    spot.style.width=`${r.width+10}px`;
-    spot.style.height=`${r.height+10}px`;
+    spot.style.left=`${Math.max(4,r.left/zoom-6)}px`;
+    spot.style.top=`${Math.max(4,r.top/zoom-6)}px`;
+    spot.style.width=`${r.width/zoom+12}px`;
+    spot.style.height=`${r.height/zoom+12}px`;
   }
   function advanceTutorial(){
     if(!player||player.tutorialComplete)return;
@@ -734,15 +738,20 @@
   function openCombatArchive(){
     const rows=player.combatArchive||[];
     const lines=rows.map((r,i)=>`<p class="archive-full-row ${escapeText(r.cls||'')}" data-archive-search="${escapeText(`${r.enemy||'Field'} ${r.text}`.toLowerCase())}"><time>${new Date(r.at).toLocaleString([], {year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time><strong>${escapeText(r.enemy||'Field')}</strong><span>${escapeText(r.text)}</span></p>`).join('');
-    $('#modal').innerHTML=`<div class="eyebrow">CHRONICLE RECORDS</div><h2>Field Archive</h2><p class="modal-intro">Combat events are kept across encounters on this save. The newest 1,000 entries are retained to keep local saves compact.</p><div class="archive-search-wrap"><input id="archive-search" type="search" placeholder="Filter by enemy or event…" aria-label="Filter field archive"><span>${rows.length} entries</span></div><div class="archive-full-list">${lines||'<p class="small-text muted">No field events have been recorded yet.</p>'}</div><div class="modal-footer"><button class="button" id="close-combat-archive">Close archive</button></div>`;
+    $('#modal').innerHTML=`<div class="eyebrow">CHRONICLE RECORDS</div><h2>Field Archive</h2><p class="modal-intro">Combat events are kept across encounters on this save. The newest 5,000 entries are retained.</p><div class="archive-search-wrap"><input id="archive-search" type="search" placeholder="Filter by enemy or event…" aria-label="Filter field archive"><span>${rows.length} / 5,000 entries</span></div><div class="archive-full-list">${lines||'<p class="small-text muted">No field events have been recorded yet.</p>'}</div><div class="modal-footer"><button class="button secondary" id="clear-combat-archive" ${rows.length?'':'disabled'}>Clear All</button><button class="button" id="close-combat-archive">Close archive</button></div>`;
     $('#modal-backdrop').classList.remove('hidden');
     $('#close-combat-archive').onclick=()=>$('#modal-backdrop').classList.add('hidden');
+    $('#clear-combat-archive').onclick=()=>{
+      const go=()=>{player.combatArchive=[];saveApp();openCombatArchive();render();toast('Field archive cleared.','');};
+      if(window.cocConfirm)window.cocConfirm('Clear Field Archive',`Permanently remove all ${rows.length} recorded archive entries? Your character, kills, and loot records stay safe.`,go,'Clear All','Cancel',true);
+      else go();
+    };
     $('#archive-search').oninput=e=>{const q=e.target.value.trim().toLowerCase();$$('[data-archive-search]').forEach(row=>row.hidden=!!q&&!row.dataset.archiveSearch.includes(q));};
   }
 
   // Add a persistent currency strip to the top bar without disturbing old saves.
   const currencyHeader=$('.header-actions');
-  if(currencyHeader&&!$('#mark-count'))currencyHeader.insertAdjacentHTML('beforeend','<div class="currency-pill mark-pill"><span>✥</span><strong id="mark-count">0</strong><small>MARKS</small></div><div class="currency-pill sigil-pill"><span>✧</span><strong id="sigil-count">0</strong><small>SIGILS</small></div>');
+  if(currencyHeader&&!$('#mark-count'))currencyHeader.insertAdjacentHTML('beforeend','<div class="currency-pill mark-pill" title="Gloam Marks"><span>✥</span><strong id="mark-count">0</strong><small>MARKS</small></div><div class="currency-pill sigil-pill" title="Cinder Sigils"><span>✧</span><strong id="sigil-count">0</strong><small>C. SIGILS</small></div>');
   const priorRender=window.render;
   window.render=function(){
     priorRender();
@@ -754,7 +763,7 @@
   const priorApplySettings=window.applyVisualSettings;
   function applyV030Theme(){
     document.body.dataset.theme=app.settings.theme||'ember';document.body.dataset.gameArt='pixel';
-    const scale=Number(app.settings.uiScale||1.15);document.body.style.setProperty('--ui-zoom',String(Math.max(1,Math.min(1.3,scale))));
+    const scale=Number(app.settings.uiScale||1.0);document.body.style.setProperty('--ui-zoom',String(Math.max(0.9,Math.min(1.3,scale))));
   }
   applyV030Theme();
   const originalThemeChange=window.applyVisualSettings;

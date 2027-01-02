@@ -58,8 +58,8 @@
   function number(n) { return Math.floor(Number(n)||0).toLocaleString('en-US'); }
   function nameRoll() { return `${NAME_FIRST[Math.floor(Math.random()*NAME_FIRST.length)]} ${NAME_LAST[Math.floor(Math.random()*NAME_LAST.length)]}`; }
   function applyVisualSettings() {
-    const scale = Number(app.settings.uiScale || 1.15);
-    document.body.style.setProperty('--ui-zoom', String(Math.max(1, Math.min(1.3, scale))));
+    const scale = Number(app.settings.uiScale || 1.0);
+    document.body.style.setProperty('--ui-zoom', String(Math.max(0.9, Math.min(1.3, scale))));
     document.body.dataset.theme = app.settings.theme || 'ember';
   }
   function ensurePlayerSchema(p) {
@@ -153,7 +153,7 @@
   if (player) ensurePlayerSchema(player);
   app.settings ||= {};
   try { const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); app.settings = { ...app.settings, ...(persisted.settings || {}) }; } catch (err) { console.warn('Appearance settings could not be restored:', err); }
-  app.settings.uiScale ||= 1.15;
+  app.settings.uiScale ||= 1.0;
   app.settings.theme ||= 'ember';
   app.settings.combatTempo ||= 'measured';
   app.settings.sound ??= true;
@@ -233,7 +233,7 @@
   };
   window.generateItem = function(level, rarity='common') {
     const slot = GEAR_SLOTS[Math.floor(Math.random()*GEAR_SLOTS.length)][0];
-    const scale={common:1,uncommon:1.25,rare:1.65,epic:2.2,legendary:3.1,mythic:4.4}[rarity]||1;
+    const scale=window.COC_BALANCE?.rarityScale?.[rarity]||({common:1,uncommon:1.25,rare:1.65,epic:2.2,legendary:3.1,mythic:4.4,mythical:4.4,prismatic:6.2,ancient:9.5,divine:15,immortal:24,cataclysm:40}[rarity]||1);
     const val=Math.max(1,Math.floor((level*1.25+rand(1,4))*scale));
     const stats={};
     if(slot==='weapon') {stats.atk=val; if(Math.random()<.2)stats.crit=1+Math.floor(level*.08);}
@@ -245,8 +245,33 @@
     if(slot==='amulet') {stats.magic=Math.max(1,Math.floor(val*.7));stats.mana=val*3;}
     if(slot==='ring1'||slot==='ring2') {stats.atk=Math.max(1,Math.floor(val*.35));stats.magic=Math.max(1,Math.floor(val*.25));stats.crit=1+Math.floor(val*.05);}
     if(slot==='relic') {stats.hp=val*2;stats.atk=Math.max(1,Math.floor(val*.3));stats.magic=Math.max(1,Math.floor(val*.3));}
+    // Roll unique secondary combat stats (lifesteal, counter, armor pierce, reflect, mana leech, double strike)
+    const tierIdx=Math.max(0,(window.COC_BALANCE?.rarityOrder||[]).indexOf(rarity));
+    const bonusRollChance=Math.min(0.95, 0.22 + tierIdx * 0.14);
+    const rollBonus=()=>{
+      const pool={
+        weapon:['lifesteal','armorPen','doubleStrike'],
+        gloves:['doubleStrike','armorPen','crit'],
+        chest:['reflect','counterChance'],
+        helm:['manaOnHit','counterChance'],
+        legs:['reflect','counterChance'],
+        boots:['counterChance','doubleStrike'],
+        amulet:['manaOnHit','lifesteal'],
+        ring1:['lifesteal','armorPen','manaOnHit'],
+        ring2:['doubleStrike','counterChance','lifesteal'],
+        relic:['lifesteal','reflect','doubleStrike','armorPen','manaOnHit','counterChance']
+      }[slot]||['lifesteal','armorPen'];
+      const key=pool[Math.floor(Math.random()*pool.length)];
+      if(key==='crit')stats.crit=(stats.crit||0)+Math.max(1,Math.min(18,1+tierIdx+Math.floor(level*.02)));
+      else if(key==='manaOnHit')stats.manaOnHit=(stats.manaOnHit||0)+Math.max(1,Math.floor(1+tierIdx*1.5+level*.04));
+      else stats[key]=(stats[key]||0)+Math.max(1,Math.min(18,2+tierIdx*2+Math.floor(level*.03)));
+    };
+    if(Math.random()<bonusRollChance)rollBonus();
+    if(tierIdx>=3&&Math.random()<0.55)rollBonus();
+    if(tierIdx>=6&&Math.random()<0.65)rollBonus();
     const name=`${ITEM_PREFIX[rarity]?.[Math.floor(Math.random()*ITEM_PREFIX[rarity].length)]||'Worn'} ${ITEM_NAMES[slot][Math.floor(Math.random()*ITEM_NAMES[slot].length)]}`;
-    return {id:uid('item'),name,slot,rarity,level,stats,icon:GEAR_SLOTS.find(s=>s[0]===slot)?.[1]||'✧',description:`A ${rarity} ${slot} recovered from the Marches. Its workmanship suggests a life before yours.`,type:'gear'};
+    const art=typeof articleFor==='function'?articleFor(rarity):(/^[aeiou]/i.test(rarity)?'an':'a');
+    return {id:uid('item'),name,slot,rarity,level,stats,icon:GEAR_SLOTS.find(s=>s[0]===slot)?.[1]||'✧',description:`${art[0].toUpperCase()+art.slice(1)} ${rarity} ${slot} recovered from the Marches. Its workmanship suggests a life before yours.`,type:'gear'};
   };
   const oldMaybeDrop = OLD.maybeDrop;
   window.maybeDrop = function(enemy,boss=false) {
@@ -269,7 +294,7 @@
     if (item.type==='consumable') return 'A utility item. No equipment comparison.';
     const old=player.equipment[item.slot];
     if (!old) return 'Empty slot — equipping this item adds its listed bonuses.';
-    const keys={atk:'ATK',magic:'MAGIC',def:'DEF',hp:'HP',mana:'MANA',crit:'CRIT',dodge:'DODGE'};
+    const keys={atk:'ATK',magic:'MAGIC',def:'DEF',hp:'HP',mana:'MANA',crit:'CRIT %',dodge:'DODGE %',lifesteal:'LIFESTEAL %',counterChance:'COUNTER %',armorPen:'PIERCE %',reflect:'REFLECT %',manaOnHit:'MANA LEECH',doubleStrike:'ECHO %'};
     const all=new Set([...Object.keys(item.stats||{}),...Object.keys(old.stats||{})]);
     const diffs=[...all].map(k=>{const d=(item.stats?.[k]||0)-(old.stats?.[k]||0);return `${keys[k]||k.toUpperCase()} ${d>0?'+':''}${d}`;});
     return `Compared with ${old.name}: ${diffs.join(' · ')}`;
@@ -322,6 +347,14 @@
   // Combat is now a readable sequence. Actions lock while resolving; no more instant kill confusion.
   let turnBusy=false;
   let combatClock=0;
+  window.__cocCombatTimers = [];
+  window.__cocCancelCombatTimers = function() {
+    while (window.__cocCombatTimers.length) clearTimeout(window.__cocCombatTimers.pop());
+    turnBusy = false;
+    if (player?.combat && player.combat.phase !== 'enemy-defeated') {
+      player.combat.phase = 'ready';
+    }
+  };
   function tempo() { return ({quick:{player:850,enemy:700,label:'Quick'},measured:{player:2200,enemy:1800,label:'Measured'},cinematic:{player:3000,enemy:2400,label:'Cinematic'}}[app.settings.combatTempo] || {player:2200,enemy:1800,label:'Measured'}); }
   function actionAllowed() { if (!player?.combat) return false; if (turnBusy) { toast('Your action is still resolving.',''); return false; } return true; }
   function doPlayerAction(type,skillId) {
@@ -342,25 +375,40 @@
     turnBusy=true;player.combat.phase='player';player.combat.actionLabel=type==='attack'?'Basic attack':type==='skill'?chosen.name:type==='guard'?'Guard':'Ashen Draught';
     render();playSound('click');saveApp();
     const timings=tempo();
-    setTimeout(()=>{
+    const t1 = setTimeout(()=>{
       if(!player?.combat){turnBusy=false;return;}
       if(type==='attack'||type==='skill') {
-        const kind=type==='skill'?(player.classId==='arcanist'?'magic':player.classId==='warden'?'mixed':'weapon'):'weapon';
+        const kind=type==='skill'?(window.skillDamageKind?window.skillDamageKind(chosen):'weapon'):(window.isMagicWeapon?.()?'magic':'weapon');
         const mult=type==='skill'?(chosen.mult||1.5):1;
+        const d=derived();
         const hit=playerDamage(mult,kind);const enemy=player.combat.enemy;
-        enemy.hp=Math.max(0,enemy.hp-hit.damage);player.statsRecord.highestDamage=Math.max(player.statsRecord.highestDamage,hit.damage);
-        addLog(`${player.combat.actionLabel} deals ${number(hit.damage)} damage${hit.crit?' — critical hit':''}.`,hit.crit?'log-rare':'log-good');
+        // Armor Pierce amplifies damage cleanly
+        let dmg=d.armorPen?Math.floor(hit.damage*(1+d.armorPen/100)):hit.damage;
+        let totalDmg=dmg;
+        let echoMsg='';
+        if(d.doubleStrike>0&&Math.random()*100<d.doubleStrike){
+          const echo=Math.max(1,Math.floor(dmg*0.65));
+          totalDmg+=echo;
+          echoMsg=` + Echo strike (${number(echo)})`;
+        }
+        enemy.hp=Math.max(0,enemy.hp-totalDmg);player.statsRecord.highestDamage=Math.max(player.statsRecord.highestDamage,totalDmg);
+        let extra=[];
+        if(d.lifesteal>0){const rawLeech=Math.max(1,Math.floor(totalDmg*d.lifesteal/100));const leech=Math.min(Math.max(1,Math.floor(d.maxHp*0.12)),rawLeech);player.hp=Math.min(d.maxHp,player.hp+leech);extra.push(`+${number(leech)} HP`);}
+        if(d.manaOnHit>0){const mLeech=Math.max(1,Math.floor(d.manaOnHit));player.mana=Math.min(d.maxMana,player.mana+mLeech);extra.push(`+${number(mLeech)} Mana`);}
+        addLog(`${player.combat.actionLabel} deals ${number(dmg)} damage${hit.crit?' — critical hit':''}${echoMsg}${extra.length?` (${extra.join(', ')})`:''}.`,hit.crit||echoMsg?'log-rare':'log-good');
         playSound(kind==='magic'?'skill':'hit');
         if(enemy.hp<=0){turnBusy=false;victory();player.lastCombatResult={type:'victory',title:'Enemy defeated',text:`${enemy.name} is down. Rewards have been added to your chronicle.`};render();saveApp();return;}
       }
       player.combat.phase='enemy';render();
-      setTimeout(()=>{
+      const t2 = setTimeout(()=>{
         if(!player?.combat){turnBusy=false;return;}
         window.enemyTurn();turnBusy=false;
         if(player?.combat){player.combat.phase='ready';}
         render();saveApp();
       },timings.enemy);
+      window.__cocCombatTimers.push(t2);
     },timings.player);
+    window.__cocCombatTimers.push(t1);
   }
   window.basicAttack = function(){doPlayerAction('attack');};
   window.useSkill = function(id){doPlayerAction('skill',id);};
@@ -368,8 +416,9 @@
   window.usePotion = function(){doPlayerAction('potion');};
   window.autoTurn = function(){
     if(!player?.combat||!player.autoCombat||turnBusy)return;
-    const usable=SKILLS[player.classId].filter(s=>s.type==='Active'&&player.unlockedSkills.includes(s.id)&&player.mana>=(s.mana||0)&&(player.combat.cooldowns[s.id]||0)<=0);
-    const higher=usable.find(s=>s.id!==SKILLS[player.classId][0].id);
+    const pool=window.allSkills?window.allSkills():[];
+    const usable=pool.filter(s=>s.type==='Active'&&player.unlockedSkills.includes(s.id)&&player.mana>=(s.mana||0)&&(player.combat.cooldowns[s.id]||0)<=0);
+    const higher=usable.sort((a,b)=>(b.mult||0)-(a.mult||0))[0];
     if(higher&&Math.random()<.4)doPlayerAction('skill',higher.id);else doPlayerAction('attack');
   };
   window.setAutoCombat = function(){player.autoCombat=!player.autoCombat;autoAccumulator=0;if(player.autoCombat&&!player.combat)startEncounter(false);toast(player.autoCombat?'Auto-combat engaged. It will wait for each action to finish.':'Auto-combat paused.');render();saveApp();};
@@ -459,7 +508,7 @@
     const unknowns=[['unknown1',TRAVEL_POINTS.unknown1],['unknown2',TRAVEL_POINTS.unknown2],['unknown3',TRAVEL_POINTS.unknown3]].map(([id,pt])=>`<div class="map-shadow" style="left:${pt.x}%;top:${pt.y}%"><span>?</span><small>UNMAPPED</small></div>`).join('');
     const current=ZONES[player.currentZone];const routeHint= t?`You are travelling from ${ZONES[t.from].name} to ${ZONES[t.to].name}.`:`Current region: ${current.name}. Only connected, discovered routes can be selected.`;
     const mapPanel=`<div class="panel"><div class="panel-header"><div class="panel-title">THE MARCHES · SURVEY MAP</div><span class="panel-kicker">Unseen lands remain under fog</span></div><div class="panel-body"><div class="world-map"><svg class="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M10 51 L27 28 L45 62 L65 37 L80 17 L88 70"/><path d="M10 51 L16 83 M45 62 L51 12 M65 37 L96 37"/></svg>${unknowns}${locations}</div><div class="map-legend"><span><i class="legend-dot current"></i> Current</span><span><i class="legend-dot visited"></i> Visited</span><span><i class="legend-dot fog"></i> Unmapped</span></div></div></div>`;
-    const travelPanel=t?`<div class="panel travel-active"><div class="panel-header"><div class="panel-title">ON THE ROAD</div><span class="tag">JOURNEY IN PROGRESS</span></div><div class="panel-body"><div class="hero-title" style="font-size:20px">${ZONES[t.to].name}</div><p class="small-text muted">${routeHint}</p><div class="travel-progress"><div id="travel-progress-fill" style="width:${100-t.remaining/t.total*100}%"></div></div><div id="travel-countdown" class="travel-countdown">${Math.ceil(t.remaining)} seconds remaining</div><p class="small-text muted">The world only moves while the game is open. You can continue managing your character, but you cannot begin a hunt until you arrive.</p></div></div>`:`<div class="panel"><div class="panel-header"><div class="panel-title">THE CURRENT ROAD</div><span class="panel-kicker">${current.name}</span></div><div class="panel-body"><div class="hero-title" style="font-size:18px">${current.name}</div><p class="small-text muted">${current.description}</p><div class="kv-grid"><div class="kv"><div class="kv-label">Region Visits</div><div class="kv-value">${player.statsRecord.zonesVisited.length}</div></div><div class="kv"><div class="kv-label">Waystones</div><div class="kv-value">${player.waystones.length}</div></div></div><div class="divider"></div><div class="button-row">${player.mountTier?'<span class="tag">MARCHER’S HORSE · ROUTES 38% FASTER</span>':`<button class="button secondary" data-action="buy-mount" ${player.gold<150?'disabled':''}>Buy a Marcher’s Horse · 150 gold</button>`}<span class="small-text muted">Waystones activate after regional guardian victories.</span></div></div></div>`;
+    const travelPanel=t?`<div class="panel travel-active"><div class="panel-header"><div class="panel-title">ON THE ROAD</div><span class="tag">JOURNEY IN PROGRESS</span></div><div class="panel-body"><div class="hero-title" style="font-size:20px">${ZONES[t.to].name}</div><p class="small-text muted">${routeHint}</p><div class="travel-progress"><div id="travel-progress-fill" style="width:${100-t.remaining/t.total*100}%"></div></div><div id="travel-countdown" class="travel-countdown">${Math.ceil(t.remaining)} seconds remaining</div><p class="small-text muted">The world only moves while the game is open. You can continue managing your character, but you cannot begin a hunt until you arrive.</p></div></div>`:`<div class="panel"><div class="panel-header"><div class="panel-title">THE CURRENT ROAD</div><span class="panel-kicker">${current.name}</span></div><div class="panel-body"><div class="hero-title" style="font-size:18px">${current.name}</div><p class="small-text muted">${current.description}</p><div class="kv-grid"><div class="kv"><div class="kv-label">Region Visits</div><div class="kv-value">${player.statsRecord.zonesVisited.length}</div></div><div class="kv"><div class="kv-label">Waystones</div><div class="kv-value">${player.waystones.length}</div></div></div><div class="divider"></div><div class="button-row">${player.mountTier?'<span class="tag">MARCHER’S HORSE · ROUTES 35% FASTER</span>':`<button class="button secondary" data-action="buy-mount" ${player.gold<150?'disabled':''}>Buy a Marcher’s Horse · 150 gold</button>`}<span class="small-text muted">Waystones activate after regional guardian victories.</span></div></div></div>`;
     return `<div class="grid two">${mapPanel}${travelPanel}</div><div class="section-heading"><h2>ROUTE NOTES</h2><span>Travel between adjacent regions</span></div><div class="notice">${routeHint} A Marcher’s Horse shortens journeys. Once you have claimed both ends of a waystone route, travel between them takes only a few seconds.</div>`;
   }
 
@@ -483,8 +532,9 @@
   }
 
   function renderUpdates() {
-    return `<div class="update-intro"><div class="hero-overline">DEVELOPMENT JOURNAL</div><div class="hero-title">The work continues.</div><p>Release notes are written for the player first: clear about what changed, honest about what is unfinished, and careful about story spoilers.</p><div class="update-legend"><span class="tag">SPOILER-FREE NOTES</span><span class="tag spoiler-tag">OPTIONAL SPOILERS</span></div></div>
-      ${NEW_UPDATES.map(u=>`<div class="panel update-panel"><div class="panel-header"><div><div class="panel-title">VERSION ${u.version}</div><div class="panel-kicker">${u.date} · ${u.tag}</div></div>${u.version===VERSION?'<span class="tag">CURRENT BUILD</span>':''}</div><div class="panel-body"><h3>What you can notice</h3><ul>${u.safe.map(x=>`<li>${x}</li>`).join('')}</ul><details><summary>Open development details · spoilers and systems</summary><ul>${u.spoilers.map(x=>`<li>${x}</li>`).join('')}</ul></details></div></div>`).join('')}
+    const curVer = window.COC_VERSION || VERSION;
+    return `<div class="update-intro"><div class="hero-overline">DEVELOPMENT JOURNAL</div><div class="hero-title">The work continues.</div><p>Release notes are written for the player first: clear about what changed, honest about what is unfinished, and careful about story spoilers.</p></div>
+      ${NEW_UPDATES.map(u=>`<div class="panel update-panel"><div class="panel-header"><div><div class="panel-title">VERSION ${u.version}</div><div class="panel-kicker">${u.date} · ${u.tag}</div></div>${u.version===curVer?'<span class="tag">CURRENT BUILD</span>':''}</div><div class="panel-body"><h3>What you can notice</h3><ul>${u.safe.map(x=>`<li>${x}</li>`).join('')}</ul>${u.spoilers?.length?`<details open><summary style="display:none">Details</summary><ul>${u.spoilers.map(x=>`<li>${x}</li>`).join('')}</ul></details>`:''}</div></div>`).join('')}
       <div class="notice"><button class="button small secondary" data-action="road-guide">Read the Road Guide again</button></div><div class="notice">The game is still in active development. Features listed in the long-term status document are plans unless this update log explicitly says they are implemented.</div>`;
   }
 
@@ -493,11 +543,11 @@
     const threats=z.enemies.map(e=>{const seen=player.bestiary[e.name];return `<button class="enemy-list-item enemy-inspect" data-inspect-enemy="${escape(e.name)}" title="Inspect ${escape(e.name)}"><span>${e.symbol} ${e.name}</span><span>${seen?`${seen.kills||0} defeated · ${seen.seen||0} sighted`:e.type+' · ?'}</span></button>`;}).join('');
     const bossSeen=player.bestiary[z.boss.name];
     const busy=turnBusy||Boolean(c&&c.phase&&c.phase!=='ready');
-    const skillButtons=SKILLS[player.classId].filter(s=>s.type==='Active'&&player.unlockedSkills.includes(s.id)).map(s=>{const cd=c?.cooldowns?.[s.id]||0;const disabled=!c||busy||player.mana<(s.mana||0)||cd>0;return `<button class="button skill-combat-button" data-skill="${s.id}" ${disabled?'disabled':''} title="${escape(s.desc)} · Cost ${s.mana||0} mana · Cooldown ${s.cooldown||2} turn(s)"><strong>${s.icon} ${s.name}</strong><small>${s.mana||0} MANA · ${cd>0?`RECOVERY ${cd}`:'READY'}</small></button>`;}).join('');
+    const skillButtons=(window.allSkills?window.allSkills():[]).filter(s=>s.type==='Active'&&player.unlockedSkills.includes(s.id)).map(s=>{const cd=c?.cooldowns?.[s.id]||0;const disabled=!c||busy||player.mana<(s.mana||0)||cd>0;return `<button class="button skill-combat-button" data-skill="${s.id}" ${disabled?'disabled':''} title="${escape(s.desc)} · Cost ${s.mana||0} mana · Cooldown ${s.cooldown||2} turn(s)"><strong>${s.icon} ${s.name}</strong><small>${s.mana||0} MANA · ${cd>0?`RECOVERY ${cd}`:'READY'}</small></button>`;}).join('');
     const combatStats=`<div class="hunt-stat-strip"><div><small>YOUR HEALTH</small><strong>${number(player.hp)} / ${number(d.maxHp)}</strong></div><div><small>ATTACK</small><strong>${number(d.attack)}</strong></div><div><small>DEFENSE</small><strong>${number(d.defense)}</strong></div><div><small>CRIT</small><strong>${d.crit.toFixed(1)}%</strong></div></div>`;
     const battle=c?`<div class="combat-layout"><div class="panel battle-scene ${c.phase==='player'?'action-player':c.phase==='enemy'?'action-enemy':''}"><div class="battle-topline"><span>${z.name}</span><span>${c.enemy.boss?'GUARDIAN':'HOSTILE CONTACT'} · ROUND ${c.round+1}</span></div><div class="battle-art"><div class="enemy-glyph" title="${escape(c.enemy.description)}">${c.enemy.symbol}</div><div class="battle-impact">${c.phase==='player'?'STRIKE IN MOTION':c.phase==='enemy'?'INCOMING ATTACK':'AWAITING COMMAND'}</div></div><div class="enemy-name">${escape(c.enemy.name)}</div><div class="enemy-subtitle">${escape(c.enemy.type)} · LEVEL ${c.enemy.level} · <button class="text-link" data-inspect-enemy="${escape(c.enemy.name)}">Inspect enemy & drops</button></div><div class="enemy-bars">${bar('ENEMY VITALITY',c.enemy.hp,c.enemy.maxHp,'hp')}</div><div class="divider"></div>${combatStats}
-      <div class="combat-command-heading">BASIC COMMANDS</div><div class="combat-actions"><button class="button" data-action="attack" ${busy?'disabled':''} title="A reliable weapon strike. No mana cost.">⚔ Basic attack</button><button class="button secondary" data-action="guard" ${busy?'disabled':''} title="Reduce the next incoming hit.">⛨ Guard</button><button class="button secondary" data-action="potion" ${busy||!player.potions?'disabled':''} title="Restore 38% of maximum health.">✚ Ashen Draught (${player.potions})</button><button class="button ghost" data-action="retreat" ${busy?'disabled':''}>Retreat</button></div>
-      <div class="combat-command-heading">CLASS TECHNIQUES</div><div class="combat-skill-grid">${skillButtons||'<div class="small-text muted">No active techniques learned.</div>'}</div><div class="auto-row"><div class="toggle-label"><span class="toggle ${player.autoCombat?'on':''}" data-action="toggle-auto" role="switch" aria-checked="${player.autoCombat}" title="Toggle optional automatic combat"></span>Auto-combat <span class="dim">· one deliberate turn at a time</span></div><span class="tag">${busy?`RESOLVING ${c.actionLabel||'ACTION'}`:'YOUR TURN'}</span></div></div>
+      <div class="combat-command-heading">BASIC COMMANDS</div><div class="combat-actions"><button class="button" data-action="attack" ${busy?'disabled':''} title="A reliable strike. Staffs and wands scale with Magic.">⚔ Basic attack</button><button class="button secondary" data-action="guard" ${busy?'disabled':''} title="Reduce the next incoming hit.">⛨ Guard</button><button class="button secondary" data-action="potion" ${busy||!player.potions?'disabled':''} title="Restore 38% of maximum health.">✚ Ashen Draught (${player.potions})</button><button class="button ghost" data-action="retreat" ${busy?'disabled':''}>Retreat</button></div>
+      <div class="combat-command-heading">TECHNIQUES &amp; SPELLS</div><div class="combat-skill-grid">${skillButtons||'<div class="small-text muted">No active techniques learned.</div>'}</div><div class="auto-row"><div class="toggle-label"><span class="toggle ${player.autoCombat?'on':''}" data-action="toggle-auto" role="switch" aria-checked="${player.autoCombat}" title="Toggle optional automatic combat"></span>Auto-combat <span class="dim">· one deliberate turn at a time</span></div><span class="tag">${busy?`RESOLVING ${c.actionLabel||'ACTION'}`:'YOUR TURN'}</span></div></div>
       <div class="panel"><div class="panel-header"><div class="panel-title">ENCOUNTER LOG</div><span class="panel-kicker">Most recent first</span></div><div class="panel-body"><div class="battle-log">${c.log.map(l=>`<p class="${l.cls}">${escape(l.text)}</p>`).join('')}</div><div class="divider"></div>${bar('MANA',player.mana,d.maxMana,'mana')}<div class="small-text muted" style="margin-top:9px">Skills have individual cooldowns. Their descriptions, costs, and recovery are shown before use.</div></div></div></div>`:
       `<div class="panel"><div class="empty-state"><div class="empty-icon">${z.symbol}</div><div class="panel-title" style="margin-bottom:8px">THE ROAD IS QUIET — FOR NOW</div><p>Choose an encounter when you are ready. Each command takes time to play out; the enemy gets a response after your action resolves.</p><div class="button-row" style="justify-content:center;margin-top:12px"><button class="button" data-action="encounter" ${player.travel?'disabled':''}>Seek an encounter</button><button class="button secondary" data-action="boss" ${(player.statsRecord.killsByZone?.[player.currentZone]||0)<5||player.travel?'disabled':''}>Challenge guardian</button></div></div></div>`;
     const result=player.lastCombatResult?`<div class="combat-result ${player.lastCombatResult.type}"><strong>${escape(player.lastCombatResult.title)}</strong><span>${escape(player.lastCombatResult.text)}</span><button class="text-link" data-action="dismiss-result">Dismiss</button></div>`:'';
@@ -562,7 +612,7 @@
     if(!player){window.showCharacterCreation(false);return;}
     ensurePlayerSchema(player);
     const meta=PAGE[activeTab]||PAGE.overview;
-    $('#page-eyebrow').textContent=meta[0];$('#page-title').textContent=meta[1];$('#page-description').textContent=meta[2];
+    $('#page-eyebrow').textContent=meta[0];$('#page-title').textContent=activeTab==='updates'?`Update Log · v${window.COC_VERSION||VERSION}`:meta[1];$('#page-description').textContent=meta[2];
     $('#gold-count').textContent=number(player.gold);$('#shard-count').textContent=number(player.ash);
     $('#side-location').textContent=player.travel?`Travelling to ${ZONES[player.travel.to].name}`:ZONES[player.currentZone].name;
     $('#side-location-level').textContent=player.travel?`${Math.ceil(player.travel.remaining)} seconds on the road`:`Recommended level ${ZONES[player.currentZone].min}–${ZONES[player.currentZone].max}`;
@@ -612,7 +662,7 @@
       <div class="settings-row"><div><div class="settings-name">Visual theme</div><div class="settings-desc"></div></div><select class="settings-select" id="theme-select"><option value="ember">Ember & Brass</option><option value="midnight">Midnight Blue</option><option value="verdant">Rotwood Green</option><option value="bloodmoon">Blood Moon</option><option value="frost">Pale Frost</option></select></div>
       <div class="settings-row"><div><div class="settings-name">Combat pacing</div><div class="settings-desc">How long each action takes before its result appears.</div></div><select class="settings-select" id="combat-tempo"><option value="quick">Quick</option><option value="measured">Measured</option><option value="cinematic">Cinematic</option></select></div>`;
     footer.insertAdjacentHTML('beforebegin',settingsBlock);
-    $('#ui-scale').value=String(app.settings.uiScale||1.15);$('#theme-select').value=app.settings.theme||'ember';$('#combat-tempo').value=app.settings.combatTempo||'measured';
+    $('#ui-scale').value=String(app.settings.uiScale||1.0);$('#theme-select').value=app.settings.theme||'ember';$('#combat-tempo').value=app.settings.combatTempo||'measured';
     $('#ui-scale').onchange=e=>{app.settings.uiScale=Number(e.target.value);applyVisualSettings();saveApp();};
     $('#theme-select').onchange=e=>{app.settings.theme=e.target.value;applyVisualSettings();saveApp();playSound('click');};
     $('#combat-tempo').onchange=e=>{app.settings.combatTempo=e.target.value;saveApp();toast(`Combat pacing set to ${e.target.options[e.target.selectedIndex].text}.`);};

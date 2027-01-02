@@ -4,15 +4,20 @@ const css=document.createElement('style');
 css.textContent=`.equipped-icon{display:grid!important;place-items:center;width:52px!important;height:52px!important;margin:0 auto;padding:3px;box-sizing:border-box;overflow:hidden;flex:0 0 52px}
 .equipped-icon img,.pixel-icon-wrap img{width:100%!important;height:100%!important;object-fit:contain;image-rendering:pixelated}
 .equipped-tile{position:relative}.v071-ready{position:absolute;top:4px;right:4px;min-width:18px;border-radius:9px;background:#d9a441;color:#1b140c;font:700 11px/18px sans-serif}
-.v071-pop{position:fixed;z-index:9999;width:min(320px,92vw);max-height:60vh;overflow:auto;padding:10px;box-sizing:border-box;background:var(--panel,#221d18);color:var(--text,#eee);border:2px solid var(--gold,#c9a45c);box-shadow:4px 4px 0 #0008;font-size:12px}
-.v071-pop p{margin:0;padding:7px 0;border-bottom:1px solid var(--line,#555)}.v071-pop button{margin:8px 6px 0 0}`;
+.v071-pop{position:fixed;z-index:9999;width:min(340px,calc(100vw - 24px));max-width:min(360px,calc(100vw - 24px));max-height:60vh;overflow:auto;padding:10px;box-sizing:border-box;overflow-wrap:anywhere;background:var(--panel,#221d18);color:var(--text,#eee);border:2px solid var(--gold,#c9a45c);box-shadow:4px 4px 0 #0008;font-size:12px}
+.v071-pop p{margin:0;padding:7px 0;border-bottom:1px solid var(--line,#555);overflow-wrap:anywhere}.v071-pop button{margin:8px 6px 0 0}`;
 document.head.append(css);
 function pop(anchor,html){
   q('.v071-pop')?.remove();
   const d=document.createElement('div');d.className='v071-pop';d.innerHTML=html;document.body.append(d);
+  const zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
   const r=anchor.getBoundingClientRect();
-  d.style.left=Math.max(8,Math.min(r.right-d.offsetWidth,innerWidth-d.offsetWidth-8))+'px';
-  d.style.top=(r.bottom+6+d.offsetHeight<innerHeight?r.bottom+6:Math.max(8,r.top-d.offsetHeight-6))+'px';
+  const vw=(document.documentElement.clientWidth||innerWidth)/zoom;
+  const vh=(document.documentElement.clientHeight||innerHeight)/zoom;
+  d.style.maxWidth=Math.max(180,vw-24)+'px';
+  const dw=d.offsetWidth,dh=d.offsetHeight;
+  d.style.left=Math.max(12,Math.min(r.right/zoom-dw,vw-dw-12))+'px';
+  d.style.top=(r.bottom/zoom+6+dh<vh-8?r.bottom/zoom+6:Math.max(12,r.top/zoom-dh-6))+'px';
   return d;
 }
 const important=m=>!/level|sound|music|equip|still resolving|settles/i.test(m)&&/unlock|complet|guardian|legendary|mythic|achievement|title|quest|contract|fallen|new /i.test(m);

@@ -1,0 +1,16 @@
+{
+  "name": "crown-of-cinders",
+  "version": "0.9.5",
+  "private": true,
+  "description": "Crown of Cinders — a single-player dark fantasy RPG chronicle.",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check game.js && node --check expansion.js && node --check v030.js && node --check v040.js && node --check v050.js && node --check v060.js && node --check v070.js && node --check v071.js && node --check v080.js && node --check v090.js && node --check v091.js && node --check v093.js && node --check v094.js && node --check v095.js",
+    "lint": "npm run build"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

@@ -13,7 +13,7 @@ const RACES = {
   sylvan: { name: 'Sylvan', symbol: '❧', motto: 'The old roots remember every name.', mods: { str: 0, int: 2, vit: 1, agi: 1 }, trait: 'Verdant Pulse — strong intellect and balanced recovery.', weakness: 'Less forceful physical attacks.' },
   ashmarked: { name: 'Ashmarked', symbol: '♨', motto: 'The flame took something. It left something else.', mods: { str: 2, int: 2, vit: -1, agi: 0 }, trait: 'Cinderblood — strong damage potential.', weakness: 'Reduced vitality.' },
   gravetouched: { name: 'Gravetouched', symbol: '✝', motto: 'Death has already learned your face.', mods: { str: 1, int: 1, vit: 1, agi: 1 }, trait: 'Last Rites — bonus damage against weakened enemies.', weakness: 'A life spent near the grave is never entirely whole.' },
-  wyrmblood: { name: 'Wyrmblood', symbol: '♨', motto: 'A sleeping furnace behind mortal skin.', mods: { str: 3, int: 0, vit: 1, agi: -1 }, trait: 'Drake Muscle — exceptional strength and sturdy health.', weakness: 'Less agile.' },
+  wyrmblood: { name: 'Wyrmblood', symbol: '❖', motto: 'A sleeping furnace behind mortal skin.', mods: { str: 3, int: 0, vit: 1, agi: -1 }, trait: 'Drake Muscle — exceptional strength and sturdy health.', weakness: 'Less agile.' },
   hollowkin: { name: 'Hollowkin', symbol: '◌', motto: 'There is a silence where a soul should be.', mods: { str: 0, int: 1, vit: 0, agi: 3 }, trait: 'Unmoored — excellent evasion and quick reactions.', weakness: 'Fragile when an enemy finds its mark.' },
   aetherborn: { name: 'Aetherborn', symbol: '✧', motto: 'A fragment of elsewhere, wearing a human shape.', mods: { str: -1, int: 3, vit: 0, agi: 1 }, trait: 'Thin Veil — high magical power and mana reserves.', weakness: 'Low physical strength.' }
 };
@@ -120,6 +120,7 @@ function rand(min,max) { return Math.floor(Math.random()*(max-min+1))+min; }
 function pick(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
 function clamp(v,min,max) { return Math.max(min,Math.min(max,v)); }
 function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function articleFor(word) { return /^[aeiou]/i.test(String(word || '').trim()) ? 'an' : 'a'; }
 function fmt(n) {
   n = Math.floor(Number(n) || 0);
   if (Math.abs(n) >= 1e9) return n.toExponential(2).replace('e+','e');
@@ -127,6 +128,26 @@ function fmt(n) {
 }
 function shortDate(ts) { try { return new Date(ts).toLocaleString(); } catch { return 'Unknown'; } }
 function activeSlot() { return app.slots.find(s => s.id === app.activeId); }
+let __cocSaveTimer = null;
+function syncServerSave(immediate=false) {
+  if (typeof fetch !== 'function') return;
+  const run = () => {
+    try {
+      const payload = JSON.stringify(app);
+      fetch('/api/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'CrownOfCinders' },
+        body: payload,
+        keepalive: payload.length < 60000
+      }).then(res => {
+        if (res.ok && $('#save-status')) $('#save-status').textContent = 'SAVED TO DISK';
+      }).catch(() => {});
+    } catch {}
+  };
+  if (immediate) { clearTimeout(__cocSaveTimer); __cocSaveTimer = null; run(); return; }
+  clearTimeout(__cocSaveTimer);
+  __cocSaveTimer = setTimeout(run, 400);
+}
 function saveApp() {
   if (player && activeSlot()) {
     const slot = activeSlot();
@@ -139,6 +160,7 @@ function saveApp() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(app));
     $('#save-status').textContent = 'AUTOSAVED LOCALLY';
     $('#save-status').previousElementSibling.style.background = 'var(--green)';
+    syncServerSave(false);
   } catch (err) {
     $('#save-status').textContent = 'SAVE ERROR';
     console.error('Could not write save data:', err);
@@ -158,6 +180,55 @@ function loadApp() {
   const slot = activeSlot();
   if (slot?.data) player = slot.data;
 }
+function pullServerSave() {
+  if (typeof fetch !== 'function') return;
+  fetch('/api/save', { headers: { 'X-Requested-With': 'CrownOfCinders' } })
+    .then(r => r.ok ? r.json() : null)
+    .then(json => {
+      const serverData = json?.data;
+      if (!serverData || !Array.isArray(serverData.slots) || !serverData.slots.length) return;
+      const localMax = (app.slots || []).reduce((m, s) => Math.max(m, Number(s.updatedAt) || 0), 0);
+      const serverMax = serverData.slots.reduce((m, s) => Math.max(m, Number(s.updatedAt) || 0), 0);
+      if (!player || serverMax > localMax) {
+        app = { ...serverData, settings: { ...(serverData.settings || {}), sound: serverData.settings?.sound !== false }, notifications: Array.isArray(serverData.notifications) ? serverData.notifications : [] };
+        player = activeSlot()?.data || app.slots[0]?.data || null;
+        if (player) {
+          app.activeId = activeSlot()?.id || app.slots[0].id;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(app)); } catch {}
+          $('#modal-backdrop')?.classList.add('hidden');
+          window.render?.();
+          if ($('#save-status')) $('#save-status').textContent = 'LOADED FROM DISK';
+        }
+      }
+    }).catch(() => {});
+}
+function allSkills() {
+  const seen = new Set();
+  const list = [];
+  const schoolLabels = { vanguard: 'Martial', arcanist: 'Arcane', reaver: 'Shadow', warden: 'Covenant' };
+  for (const [school, rows] of Object.entries(SKILLS || {})) {
+    for (const s of rows || []) {
+      if (!s || seen.has(s.id)) continue;
+      seen.add(s.id);
+      list.push({ ...s, school, schoolLabel: schoolLabels[school] || school });
+    }
+  }
+  return list.sort((a, b) => (a.level - b.level) || a.name.localeCompare(b.name));
+}
+window.allSkills = allSkills;
+function isMagicWeapon(p = player) {
+  const w = p?.equipment?.weapon;
+  return Boolean(w && /staff|wand|rod|scepter|grimoire|tome/i.test(w.name || ''));
+}
+window.isMagicWeapon = isMagicWeapon;
+function skillDamageKind(skill, p = player) {
+  if (!skill) return isMagicWeapon(p) ? 'magic' : 'weapon';
+  if (skill.id?.startsWith('arcanist_')) return 'magic';
+  if (skill.id?.startsWith('warden_')) return 'mixed';
+  if (isMagicWeapon(p)) return 'magic';
+  return 'weapon';
+}
+window.skillDamageKind = skillDamageKind;
 function toast(message, type='') {
   const el = document.createElement('div');
   el.className = `toast ${type}`;
@@ -193,16 +264,16 @@ function playSound(kind='hit') {
   } catch (err) { console.debug('Audio unavailable:', err); }
 }
 
-function createPlayer(name, raceId, classId) {
-  const klass = CLASSES[classId];
+function createPlayer(name, raceId='human') {
+  const safeRace = RACES[raceId] ? raceId : 'human';
   const base = { str: 5, int: 5, vit: 5, agi: 5 };
-  Object.keys(klass.mods).forEach(k => base[k] += klass.mods[k]);
   const p = {
-    name: name.trim() || 'Wayfarer', race: raceId, classId, level: 1, xp: 0, xpTotal: 0,
+    name: name.trim() || 'Wayfarer', race: safeRace, classId: 'wayfarer', level: 1, xp: 0, xpTotal: 0,
     stats: base, statPoints: 0, skillPoints: 0, gold: 35, ash: 0,
     hp: 0, mana: 0, potions: 10,
+    unlockedRaces: [safeRace], absorbedRaces: [],
     equipment: { weapon: null, armor: null, ring: null }, inventory: [],
-    unlockedSkills: SKILLS[classId].filter(s => s.start).map(s => s.id),
+    unlockedSkills: ['vanguard_1', 'arcanist_1'],
     currentZone: 'greyfen', activeTitle: 'Wayfarer', titles: ['Wayfarer'],
     combat: null, autoCombat: false,
     quests: { road: 0, bell: false, chapel: 0 }, completedQuests: [],
@@ -214,10 +285,10 @@ function createPlayer(name, raceId, classId) {
   p.hp = d.maxHp; p.mana = d.maxMana;
   return p;
 }
-function xpNeeded(level) { return Math.floor(70 + level*34 + level*level*7); }
+function xpNeeded(level) { return window.COC_BALANCE ? window.COC_BALANCE.xpNeeded(level) : Math.floor(70 + level*34 + level*level*7); }
 function derived(p=player) {
   if (!p) return {};
-  const race = RACES[p.race]; const klass = CLASSES[p.classId];
+  const race = RACES[p.race] || RACES.human;
   const s = {};
   for (const k of ['str','int','vit','agi']) s[k] = (p.stats[k] || 0) + (race.mods[k] || 0);
   const passive = p.unlockedSkills || [];
@@ -232,13 +303,19 @@ function derived(p=player) {
   const magic = Math.floor(7 + s.int*2.3 + p.level*1.5 + (gear.magic||0)) * (passive.includes('arcanist_4') ? 1.12 : 1);
   const maxHp = Math.floor((72 + s.vit*12 + p.level*8 + (gear.hp||0)) * (ironOath ? 1.12 : 1) * (roots ? 1.06 : 1));
   const maxMana = Math.floor((32 + s.int*8 + p.level*3 + (gear.mana||0)) * (deepReservoir ? (passive.includes('arcanist_2') ? 1.18 : 1.12) : 1));
-  const defense = Math.floor(s.vit*.75 + (klass.defense||0) + (gear.def||0) + (roots ? 3 : 0) + (passive.includes('vanguard_4') ? 4 : 0));
+  const defense = Math.floor(s.vit*.75 + 1 + (gear.def||0) + (roots ? 3 : 0) + (passive.includes('vanguard_4') ? 4 : 0));
   const crit = 4 + s.agi*.55 + (p.race==='duskborn'?5:0) + (p.race==='gravetouched'?1:0) + (passive.includes('reaver_2')?7:0);
   const dodge = Math.min(28, 2 + s.agi*.45 + (['duskborn','hollowkin'].includes(p.race)?5:0));
-  return { ...s, attack: Math.floor(attack), magic: Math.floor(magic), maxHp, maxMana, defense, crit, dodge, gear };
+  const lifesteal = Math.min(25, (gear.lifesteal||0));
+  const counterChance = Math.min(55, (gear.counterChance||0));
+  const armorPen = Math.min(60, (gear.armorPen||0));
+  const reflect = Math.min(60, (gear.reflect||0));
+  const manaOnHit = Math.max(0, (gear.manaOnHit||0));
+  const doubleStrike = Math.min(55, (gear.doubleStrike||0));
+  return { ...s, attack: Math.floor(attack), magic: Math.floor(magic), maxHp, maxMana, defense, crit, dodge, lifesteal, counterChance, armorPen, reflect, manaOnHit, doubleStrike, gear };
 }
-function currentTitle() { return player?.activeTitle || 'Wayfarer'; }
-function getSkill(id) { return SKILLS[player.classId].find(s => s.id === id); }
+function currentTitle() { return player?.activeTitle ?? ''; }
+function getSkill(id) { return allSkills().find(s => s.id === id); }
 function unlockLore(id) {
   if (!player.journal.includes(id) && LORE[id]) {
     player.journal.push(id); addHistory(`Discovered lore: ${LORE[id].title}`, 'lore');
@@ -258,33 +335,19 @@ function checkAchievements() {
   }
 }
 function showCharacterCreation(newSlot=false) {
-  let raceId = 'human'; let classId = 'vanguard';
   const modal = $('#modal');
   modal.innerHTML = `
     <div class="eyebrow">A NAME ENTERS THE CHRONICLE</div>
     <h2>${newSlot ? 'Begin Another Chronicle' : 'Forge Your Character'}</h2>
-    <p class="modal-intro">The Marches do not care who you were before the road. Choose what blood answers when the dark calls, and what discipline you carry into it. You can change your build later; your first choices establish your origin.</p>
+    <p class="modal-intro">Every traveler steps onto Greyfen Road as a Human Wayfarer. No class binds you—wield any blade, staff, or spell you master, and unlock and absorb older bloodlines later as your chronicle deepens.</p>
     <label class="form-label" for="hero-name">Character name</label>
     <input class="text-input" id="hero-name" maxlength="24" placeholder="Enter a name" value="" autocomplete="off">
-    <div class="form-label">Choose a race · 9 origins</div>
-    <div class="choice-grid" id="race-choices">${Object.entries(RACES).map(([id,r])=>`<button class="choice-card ${id===raceId?'selected':''}" data-race="${id}"><strong>${r.symbol} ${r.name}</strong><span>${r.trait} ${r.weakness}</span></button>`).join('')}</div>
-    <div class="form-label">Choose a class · 4 disciplines</div>
-    <div class="choice-grid" id="class-choices">${Object.entries(CLASSES).map(([id,c])=>`<button class="choice-card ${id===classId?'selected':''}" data-class="${id}"><strong>${c.symbol} ${c.name}</strong><span>${c.desc}</span></button>`).join('')}</div>
-    <div class="notice" id="origin-note">${RACES[raceId].motto} ${RACES[raceId].trait}</div>
-    <div class="modal-footer"><span class="muted small-text">Offline · Single-player · Autosaving</span><button class="button" id="begin-game">Enter the Marches</button></div>`;
+    <div class="notice" id="origin-note"><strong>◈ Human Wayfarer</strong> — ${RACES.human.motto} Staffs and wands scale with Magic. Eight additional bloodlines can be unlocked and absorbed on the Bloodline tab.</div>
+    <div class="modal-footer"><span class="muted small-text">Single-player · Autosaves locally</span><button class="button" id="begin-game">Enter the Marches</button></div>`;
   $('#modal-backdrop').classList.remove('hidden');
-  $('#race-choices').addEventListener('click',e=>{
-    const btn=e.target.closest('[data-race]'); if(!btn)return; raceId=btn.dataset.race;
-    $$('#race-choices .choice-card').forEach(x=>x.classList.toggle('selected',x.dataset.race===raceId));
-    $('#origin-note').textContent=`${RACES[raceId].motto} ${RACES[raceId].trait} Weakness: ${RACES[raceId].weakness}`;
-  });
-  $('#class-choices').addEventListener('click',e=>{
-    const btn=e.target.closest('[data-class]'); if(!btn)return; classId=btn.dataset.class;
-    $$('#class-choices .choice-card').forEach(x=>x.classList.toggle('selected',x.dataset.class===classId));
-  });
   $('#begin-game').addEventListener('click',()=>{
     const name=$('#hero-name').value.trim() || 'Wayfarer';
-    player=createPlayer(name,raceId,classId);
+    player=createPlayer(name,'human');
     player.history=[{text:'You step onto Greyfen Road. The last bell has been silent for a hundred years.',kind:'story',at:Date.now()}];
     if (newSlot) {
       const slot={id:uid('save'),label:`Chronicle ${app.slots.length+1}`,updatedAt:Date.now(),level:1,characterName:player.name,data:structuredClone(player)};
@@ -296,7 +359,7 @@ function showCharacterCreation(newSlot=false) {
       const slot=activeSlot(); slot.data=structuredClone(player); slot.characterName=player.name; slot.level=1;
     }
     $('#modal-backdrop').classList.add('hidden');
-    addHistory(`Created ${player.name}, a ${RACES[raceId].name} ${CLASSES[classId].name}.`,'story');
+    addHistory(`Created ${player.name}, a Human Wayfarer.`,'story');
     saveApp(); render(); toast('Your chronicle has begun.', 'good');
   });
   setTimeout(()=>$('#hero-name')?.focus(),80);
@@ -328,9 +391,47 @@ function openSettings() {
     const sw=e.target.closest('[data-switch-slot]'); const rn=e.target.closest('[data-rename-slot]'); const del=e.target.closest('[data-delete-slot]');
     if(sw){saveApp();app.activeId=sw.dataset.switchSlot;player=activeSlot()?.data||null;$('#modal-backdrop').classList.add('hidden');render();toast('Chronicle loaded.','good');}
     if(rn){const slot=app.slots.find(s=>s.id===rn.dataset.renameSlot);const name=prompt('Name this save slot:',slot?.label||'Chronicle');if(name?.trim()){slot.label=name.trim().slice(0,32);saveApp();openSettings();}}
-    if(del){const slot=app.slots.find(s=>s.id===del.dataset.deleteSlot);if(slot&&confirm(`Delete save slot “${slot.label}”? This cannot be undone unless you exported a backup.`)){app.slots=app.slots.filter(s=>s.id!==slot.id);if(app.activeId===slot.id){app.activeId=app.slots[0].id;player=activeSlot().data;}saveApp();openSettings();}}
+    if(del){const slot=app.slots.find(s=>s.id===del.dataset.deleteSlot);if(slot){window.cocConfirm('Delete Save Slot',`Delete save slot “${slot.label}”? This cannot be undone unless you exported a backup.`,()=>{app.slots=app.slots.filter(s=>s.id!==slot.id);if(app.activeId===slot.id){app.activeId=app.slots[0].id;player=activeSlot().data;}saveApp();openSettings();},'Delete');}}
   };
 }
+window.cocConfirm = function(title, message, onConfirm, confirmLabel='Confirm', cancelLabel='Cancel', danger=true) {
+  const existing = document.querySelector('#coc-confirm-overlay');
+  if (existing) existing.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'coc-confirm-overlay';
+  wrap.className = 'modal-backdrop';
+  wrap.style.zIndex = '1200';
+  const box = document.createElement('div');
+  box.className = 'modal';
+  box.style.maxWidth = '420px';
+  const ey = document.createElement('div');
+  ey.className = 'eyebrow';
+  ey.textContent = 'CONFIRM ACTION';
+  const h = document.createElement('h2');
+  h.textContent = String(title || 'Confirm');
+  const p = document.createElement('p');
+  p.className = 'modal-intro';
+  p.textContent = String(message || '');
+  const foot = document.createElement('div');
+  foot.className = 'modal-footer';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'button secondary';
+  cancelBtn.type = 'button';
+  cancelBtn.textContent = cancelLabel;
+  const okBtn = document.createElement('button');
+  okBtn.className = danger ? 'button' : 'button';
+  okBtn.type = 'button';
+  okBtn.textContent = confirmLabel;
+  if (danger) { okBtn.style.borderColor = 'var(--red)'; okBtn.style.color = 'var(--red)'; }
+  cancelBtn.onclick = () => wrap.remove();
+  okBtn.onclick = () => { wrap.remove(); onConfirm?.(); };
+  wrap.onclick = e => { if (e.target === wrap) wrap.remove(); };
+  foot.append(cancelBtn, okBtn);
+  box.append(ey, h, p, foot);
+  wrap.append(box);
+  document.body.append(wrap);
+  okBtn.focus();
+};
 function exportSave() {
   saveApp();
   const payload={game:'Crown of Cinders',version:GAME_VERSION,exportedAt:new Date().toISOString(),slot:activeSlot()};
@@ -344,29 +445,79 @@ function importSaveFile(file) {
   };reader.readAsText(file);
 }
 
+const COC_BALANCE = window.COC_BALANCE = {
+  kingdomOrder: ['gloam','veyreth','k3','k4','k5','k6','k7','k8','k9','k10'],
+  kingdoms: {
+    gloam:   { hpMult: 1.0,  atkMult: 1.0,  xpMult: 1.0,  goldMult: 1.0,  maxRarityIdx: 2, label: 'K1' },
+    veyreth: { hpMult: 2.05, atkMult: 1.45, xpMult: 0.85, goldMult: 1.55, maxRarityIdx: 4, label: 'K2' },
+    k3:      { hpMult: 3.6,  atkMult: 2.1,  xpMult: 1.1,  goldMult: 2.3,  maxRarityIdx: 5, label: 'K3' },
+    k4:      { hpMult: 6.2,  atkMult: 2.95, xpMult: 1.4,  goldMult: 3.3,  maxRarityIdx: 6, label: 'K4' },
+    k5:      { hpMult: 10.8, atkMult: 4.1,  xpMult: 1.75, goldMult: 4.8,  maxRarityIdx: 6, label: 'K5' },
+    k6:      { hpMult: 18.5, atkMult: 5.7,  xpMult: 2.2,  goldMult: 7.0,  maxRarityIdx: 7, label: 'K6' },
+    k7:      { hpMult: 32.0, atkMult: 8.0,  xpMult: 2.75, goldMult: 10.2, maxRarityIdx: 8, label: 'K7' },
+    k8:      { hpMult: 55.0, atkMult: 11.2, xpMult: 3.45, goldMult: 14.8, maxRarityIdx: 8, label: 'K8' },
+    k9:      { hpMult: 95.0, atkMult: 15.5, xpMult: 4.3,  goldMult: 21.5, maxRarityIdx: 9, label: 'K9' },
+    k10:     { hpMult: 165,  atkMult: 21.5, xpMult: 5.4,  goldMult: 31.0, maxRarityIdx: 9, label: 'K10' }
+  },
+  rarityOrder: ['common','uncommon','rare','legendary','mythical','prismatic','ancient','divine','immortal','cataclysm'],
+  rarityScale: { common:1, uncommon:1.8, rare:3.8, epic:8.5, legendary:22, mythic:65, mythical:65, prismatic:210, ancient:750, divine:3200, immortal:14500, cataclysm:68000 },
+  heavyChance: 0.22,
+  heavyMult: 1.55,
+  dropChance: 0.66,
+  postWinHealPct(level) {
+    return (12 + 38 * Math.min(Math.max(1, Number(level) || 1), 1000) / 1000) / 100;
+  },
+  xpNeeded(level) {
+    const l = Math.max(1, Number(level) || 1);
+    return Math.floor(55 + l * 22 + l * l * 4.2 + Math.pow(Math.max(0, l - 111), 2) * 18);
+  },
+  enemyStats(level, kingdomId, template, boss = false) {
+    const l = Math.max(1, Number(level) || 1);
+    const k = this.kingdoms[kingdomId] || this.kingdoms.gloam;
+    const rawHp = Number(template?.hp) || 1;
+    const rawAtk = Number(template?.atk) || 1;
+    const rawXp = Number(template?.xp) || 1;
+    const rawGold = Number(template?.gold) || 1;
+    // Compress extreme K1 template multipliers so Greyfen -> Drowned Chapel feels fair, not 5x.
+    const tHp = boss ? (2.2 + Math.min(rawHp, 8) * 0.18) : (1 + (rawHp - 1) * 0.55);
+    const tAtk = boss ? (1.28 + Math.min(rawAtk, 3) * 0.08) : (1 + (rawAtk - 1) * 0.30);
+    const tXp = boss ? Math.max(2.1, Math.min(rawXp, 4.0)) : (0.9 + Math.min(rawXp, 15) * 0.08);
+    const tGold = boss ? Math.max(2.0, Math.min(rawGold, 4.0)) : (0.9 + Math.min(rawGold, 15) * 0.09);
+    const hpBase = 38 + l * 19 + Math.pow(l, 1.52) * 2.2;
+    const atkBase = 5 + l * 2.15 + Math.pow(l, 1.24) * 0.55;
+    const hp = Math.max(1, Math.floor(hpBase * tHp * k.hpMult));
+    const atk = Math.max(1, Math.floor(atkBase * tAtk * k.atkMult));
+    // Smooth XP curve so kills/level climbs steadily from K1 into K2 instead of dropping 7x.
+    const xpBase = 24 + l * 15 + l * l * 0.06;
+    const xp = Math.max(5, Math.floor(xpBase * tXp * k.xpMult));
+    const gold = Math.max(2, Math.floor((8 + l * 4.5 + l * l * 0.03) * tGold * k.goldMult));
+    return { hp, atk, xp, gold };
+  }
+};
 function createEnemy(zoneId,boss=false) {
   const z=ZONES[zoneId];const template=boss?z.boss:pick(z.enemies);const level=Math.max(z.min,Math.min(player.level+rand(-1,1),z.max));
-  const d=derived();const scale=1+(Math.max(0,level-1)*.22);
-  let hp=Math.floor((29+level*15)*template.hp*scale*(boss?1.55:1));
-  let atk=Math.floor((4+level*2.7)*template.atk*scale*(boss?1.25:1));
-  return {name:template.name,symbol:template.symbol,type:template.type,description:template.desc,level,hp,maxHp:hp,atk,xp:Math.floor((25+level*13)*template.xp*(boss?2.4:1)),gold:Math.floor((5+level*4)*template.gold*(boss?2.2:1)),boss,zoneId};
+  const s=COC_BALANCE.enemyStats(level,'gloam',template,boss);
+  return {name:template.name,symbol:template.symbol,type:template.type,description:template.desc,level,hp:s.hp,maxHp:s.hp,atk:s.atk,xp:s.xp,gold:s.gold,boss,zoneId};
 }
 function startEncounter(boss=false) {
   if (player.combat) return;
   const z=ZONES[player.currentZone];
   if(player.level<z.min){toast(`You need level ${z.min} to enter this region.`,'bad');return;}
-  if(boss){const kills=player.statsRecord.killsByZone?.[player.currentZone] || 0; if(kills<4){toast('The region’s guardian has not revealed itself. Defeat four enemies here first.','bad');return;}}
+  if(boss){const kills=player.statsRecord.killsByZone?.[player.currentZone] || 0; if(kills<5){toast('The region’s guardian has not revealed itself. Defeat five enemies here first.','bad');return;}}
   const enemy=createEnemy(player.currentZone,boss);
   player.combat={enemy,log:[{text:`${boss?'A guardian steps from the gloom.':`${enemy.name} blocks your path.`} The encounter begins.`,cls:'log-rare'}],guard:false,cooldowns:{},round:0};
   addHistory(`${boss?'Challenged':'Encountered'} ${enemy.name} in ${z.name}.`,'combat');
   render();saveApp();
 }
 function playerDamage(mult=1, kind='weapon') {
-  const d=derived();let base=kind==='magic'?d.magic:(kind==='mixed'?Math.floor((d.attack+d.magic)/2):d.attack);
+  const d=derived();
+  const effectiveKind=(kind==='weapon'&&isMagicWeapon())?'magic':kind;
+  let base=effectiveKind==='magic'?d.magic:(effectiveKind==='mixed'?Math.floor((d.attack+d.magic)/2):d.attack);
   let damage=Math.floor((base*mult)+rand(0,Math.max(2,Math.floor(base*.18))));
   let crit=Math.random()*100<d.crit;
   if(crit)damage=Math.floor(damage*1.65);
-  if(player.race==='gravetouched' && player.combat.enemy.hp/player.combat.enemy.maxHp<.3)damage=Math.floor(damage*1.18);
+  const absorbed=player.absorbedRaces||[];
+  if((player.race==='gravetouched'||absorbed.includes('gravetouched')) && player.combat.enemy.hp/player.combat.enemy.maxHp<.35)damage=Math.floor(damage*(absorbed.includes('gravetouched')?1.25:1.18));
   return {damage:Math.max(1,damage),crit};
 }
 function executePlayerHit(mult=1,kind='weapon',label='Attack') {
@@ -378,7 +529,7 @@ function executePlayerHit(mult=1,kind='weapon',label='Attack') {
   if(enemy.hp<=0){victory();return false;}
   enemyTurn();return true;
 }
-function basicAttack() { if(!player?.combat)return;executePlayerHit(1,'weapon','Basic attack');render();saveApp(); }
+function basicAttack() { if(!player?.combat)return;executePlayerHit(1,isMagicWeapon()?'magic':'weapon','Basic attack');render();saveApp(); }
 function useSkill(skillId) {
   if(!player?.combat)return;
   const skill=getSkill(skillId);if(!skill||!player.unlockedSkills.includes(skillId))return;
@@ -386,8 +537,7 @@ function useSkill(skillId) {
   if((player.mana < (skill.mana||0))||cd>0){toast(cd>0?`That skill is recovering for ${cd} more turn(s).`:'Not enough mana.','bad');return;}
   player.mana-=skill.mana||0;player.statsRecord.skillsUsed++;
   player.combat.cooldowns[skillId]=skill.cooldown||0;
-  let kind=player.classId==='arcanist'?'magic':(player.classId==='warden'?'mixed':'weapon');
-  executePlayerHit(skill.mult||1.5,kind,skill.name);render();saveApp();
+  executePlayerHit(skill.mult||1.5,skillDamageKind(skill),skill.name);render();saveApp();
 }
 function guard() {
   if(!player?.combat)return;
@@ -414,8 +564,8 @@ function enemyTurn() {
 }
 function autoTurn() {
   if(!player?.combat||!player.autoCombat)return;
-  const usable=SKILLS[player.classId].filter(s=>s.type==='Active'&&player.unlockedSkills.includes(s.id)&&player.mana>=(s.mana||0)&&(player.combat.cooldowns[s.id]||0)<=0);
-  const chosen=usable.find(s=>s.id!==(SKILLS[player.classId][0].id)) || usable[0];
+  const usable=allSkills().filter(s=>s.type==='Active'&&player.unlockedSkills.includes(s.id)&&player.mana>=(s.mana||0)&&(player.combat.cooldowns[s.id]||0)<=0);
+  const chosen=usable.sort((a,b)=>(b.mult||0)-(a.mult||0))[0];
   if(chosen && Math.random()<.32)useSkill(chosen.id);else basicAttack();
 }
 function victory() {
@@ -459,7 +609,7 @@ function generateItem(level,rarity='common') {
   const stats=slot==='weapon'?{atk:val}:slot==='armor'?{def:Math.max(1,Math.floor(val*.48)),hp:val*3}:{magic:Math.floor(val*.45),mana:val*2};
   if(slot==='weapon'&&Math.random()<.25)stats.magic=Math.max(1,Math.floor(val*.25));
   if(slot==='armor'&&Math.random()<.3)stats.atk=Math.max(1,Math.floor(val*.2));
-  const item={id:uid('item'),name:`${pick(prefixes[rarity])} ${pick(nouns[slot])}`,slot,rarity,level,stats,icon:slot==='weapon'?'⚔':slot==='armor'?'⛨':'◈',description:`A ${rarity} ${slot} recovered from the Gloam Marches.`};
+  const item={id:uid('item'),name:`${pick(prefixes[rarity])} ${pick(nouns[slot])}`,slot,rarity,level,stats,icon:slot==='weapon'?'⚔':slot==='armor'?'⛨':'◈',description:`${articleFor(rarity)[0].toUpperCase()+articleFor(rarity).slice(1)} ${rarity} ${slot} recovered from the Gloam Marches.`};
   return item;
 }
 function equipItem(itemId) {
@@ -468,8 +618,13 @@ function equipItem(itemId) {
   const d=derived();player.hp=Math.min(d.maxHp,player.hp);player.mana=Math.min(d.maxMana,player.mana);
   addHistory(`Equipped ${item.name}.`,'loot');toast(`Equipped ${item.name}.`,'good');render();saveApp();
 }
+window.cocItemSellValue = function cocItemSellValue(item) {
+  if (!item) return 0;
+  const mult = { common:1, uncommon:2, rare:5, epic:12, legendary:30, mythic:85, mythical:85, prismatic:240, ancient:700, divine:2200, immortal:7500, cataclysm:28000 }[item.rarity] || 1;
+  return Math.max(4, Math.floor((Math.max(1, item.level || 1) * 5) * mult));
+};
 function sellItem(itemId) {
-  const i=player.inventory.findIndex(x=>x.id===itemId);if(i<0)return;const [item]=player.inventory.splice(i,1);const value=Math.max(2,Math.floor((item.level*4)*({common:1,uncommon:1.5,rare:3,epic:6,legendary:12,mythic:24}[item.rarity]||1)));player.gold+=value;player.statsRecord.goldEarned+=value;toast(`Sold ${item.name} for ${fmt(value)} gold.`);render();saveApp();
+  const i=player.inventory.findIndex(x=>x.id===itemId);if(i<0)return;const [item]=player.inventory.splice(i,1);const value=window.cocItemSellValue(item);player.gold+=value;player.statsRecord.goldEarned+=value;toast(`Sold ${item.name} for ${fmt(value)} gold.`);render();saveApp();
 }
 function levelUpIfReady() {
   let gained=0;
@@ -525,13 +680,13 @@ function bar(label,value,max,cls='') {const pct=clamp(max?value/max*100:0,0,100)
 function renderOverview() {
   const d=derived();const xp=xpNeeded(player.level);const z=ZONES[player.currentZone];const activeQuest=player.completedQuests.includes('road')?null:{name:'Roadside Silence',desc:'Thin out the scavengers and strange lights stalking Greyfen Road.',progress:Math.min(5,player.quests.road),goal:5};
   return `<div class="grid two">
-    <div class="panel hero-panel"><div class="hero-content"><div class="hero-overline">THE GLOAM MARCHES · CHRONICLE ${String(player.level).padStart(2,'0')}</div><div class="hero-title">The old road has noticed you.</div><div class="hero-copy">Beyond the last lantern, the Marches fold into marsh, ruin, and old promises. You are a ${RACES[player.race].name} ${CLASSES[player.classId].name.toLowerCase()}, and the first quiet mile is already behind you. There is no prophecy here. Only consequence.</div><div class="hero-meta"><span class="tag">${RACES[player.race].name.toUpperCase()}</span><span class="tag">${CLASSES[player.classId].name.toUpperCase()}</span><span class="tag">LEVEL ${player.level}</span></div></div></div>
-    <div class="panel"><div class="panel-header"><div class="panel-title">CHARACTER PROFILE</div><span class="panel-kicker">${currentTitle()}</span></div><div class="panel-body"><div class="character-summary"><div class="avatar-medallion">${RACES[player.race].symbol}</div><div><div class="char-name">${escapeHtml(player.name)}</div><div class="char-line">Level ${player.level} ${RACES[player.race].name} · ${CLASSES[player.classId].name}</div><div class="title-chip">✦ ${escapeHtml(currentTitle())}</div></div></div><div class="divider"></div>${bar('HEALTH',player.hp,d.maxHp,'hp')}${bar('MANA',player.mana,d.maxMana,'mana')}${bar('EXPERIENCE',player.xp,xp,'xp')}<div class="small-text muted" style="margin-top:12px">${player.statPoints} attribute point(s) · ${player.skillPoints} skill point(s) available</div></div></div>
+    <div class="panel hero-panel"><div class="hero-content"><div class="hero-overline">THE GLOAM MARCHES · CHRONICLE ${String(player.level).padStart(2,'0')}</div><div class="hero-title">The old road has noticed you.</div><div class="hero-copy">Beyond the last lantern, the Marches fold into marsh, ruin, and old promises. You are ${articleFor(RACES[player.race].name)} ${RACES[player.race].name} Wayfarer, free to wield any blade, staff, or spell you master. There is no prophecy here. Only consequence.</div><div class="hero-meta"><span class="tag">${RACES[player.race].name.toUpperCase()}</span><span class="tag">${(player.absorbedRaces||[]).length} / 8 ABSORBED</span><span class="tag">LEVEL ${player.level}</span></div></div></div>
+    <div class="panel"><div class="panel-header"><div class="panel-title">CHARACTER PROFILE</div><span class="panel-kicker">${escapeHtml(currentTitle())}</span></div><div class="panel-body"><div class="character-summary"><div class="avatar-medallion">${RACES[player.race].symbol}</div><div><div class="char-name">${escapeHtml(player.name)}</div><div class="char-line">Level ${player.level} ${RACES[player.race].name} · Wayfarer</div>${currentTitle()?`<div class="title-chip" data-v95-title="${escapeHtml(currentTitle())}">✦ ${escapeHtml(currentTitle())}</div>`:''}</div></div><div class="divider"></div>${bar('HEALTH',player.hp,d.maxHp,'hp')}${bar('MANA',player.mana,d.maxMana,'mana')}${bar('EXPERIENCE',player.xp,xp,'xp')}<div class="small-text muted" style="margin-top:12px">${player.statPoints} attribute point(s) · ${player.skillPoints} skill point(s) available</div></div></div>
   </div>
   <div class="section-heading"><h2>FIELD STATUS</h2><span>Live character data</span></div>
   <div class="stat-grid">
     <div class="stat-card"><div class="stat-label">Attack Power</div><div class="stat-value">${fmt(d.attack)}</div><div class="stat-sub">Weapon damage</div></div>
-    <div class="stat-card"><div class="stat-label">Spell Power</div><div class="stat-value">${fmt(d.magic)}</div><div class="stat-sub">Ability scaling</div></div>
+    <div class="stat-card"><div class="stat-label">Spell Power</div><div class="stat-value">${fmt(d.magic)}</div><div class="stat-sub">Staffs &amp; spell scaling</div></div>
     <div class="stat-card"><div class="stat-label">Defense</div><div class="stat-value">${fmt(d.defense)}</div><div class="stat-sub">Damage mitigation</div></div>
     <div class="stat-card"><div class="stat-label">Critical Chance</div><div class="stat-value">${d.crit.toFixed(1)}%</div><div class="stat-sub">Dodge ${d.dodge.toFixed(1)}%</div></div>
   </div>
@@ -553,30 +708,37 @@ function renderHunt() {
     <div class="panel"><div class="panel-header"><div class="panel-title">FIELD NOTES</div><span class="panel-kicker">${z.name.toUpperCase()}</span></div><div class="panel-body"><div class="hero-overline">RECOMMENDED LEVEL ${z.min}–${z.max}</div><div class="hero-title" style="font-size:17px;margin-top:7px">${z.name}</div><p class="small-text muted" style="line-height:1.7">${z.description}</p><div class="divider"></div><div class="panel-kicker" style="margin-bottom:8px">KNOWN THREATS</div><div class="enemy-list">${z.enemies.map(e=>`<div class="enemy-list-item"><span>${e.symbol} ${e.name}</span><span>${e.type}</span></div>`).join('')}</div><div class="divider"></div><div class="button-row"><button class="button" data-action="encounter" ${c?'disabled':''}>Seek an encounter</button><button class="button secondary" data-action="boss" ${c||(player.statsRecord.killsByZone?.[player.currentZone]||0)<5?'disabled':''}>Challenge guardian</button></div><div class="small-text muted" style="margin-top:9px">Guardian condition: defeat at least five enemies in the current region. Bosses are substantially tougher and guarantee equipment.</div></div></div>
   </div>
   <div class="section-heading"><h2>ENCOUNTER</h2><span>${c?'Combat in progress':'No active combat'}</span></div>
-  ${c?`<div class="combat-layout"><div class="panel battle-scene"><div class="battle-topline"><span>${z.name}</span><span>${c.enemy.boss?'ELITE ENCOUNTER':'HOSTILE CONTACT'} · ROUND ${c.round+1}</span></div><div class="battle-art"><div class="enemy-glyph">${c.enemy.symbol}</div></div><div class="enemy-name">${c.enemy.name}</div><div class="enemy-subtitle">${c.enemy.type} · LEVEL ${c.enemy.level}</div><div class="enemy-bars">${bar('ENEMY VITALITY',c.enemy.hp,c.enemy.maxHp,'hp')}</div><div class="divider"></div><div class="bar-row"><span>YOUR HEALTH</span><strong>${fmt(player.hp)} / ${fmt(d.maxHp)}</strong></div><div class="progress-track"><div class="progress-fill hp" style="width:${clamp(player.hp/d.maxHp*100,0,100)}%"></div></div><div class="combat-actions"><button class="button" data-action="attack">⚔ Basic attack</button>${SKILLS[player.classId].filter(s=>s.type==='Active'&&player.unlockedSkills.includes(s.id)).map(s=>`<button class="button secondary" data-skill="${s.id}">${s.icon} ${s.name}</button>`).join('')}<button class="button secondary" data-action="guard">⛨ Guard</button><button class="button secondary" data-action="potion">✚ Ashen Draught (${player.potions})</button></div><div class="auto-row"><div class="toggle-label"><span class="toggle ${player.autoCombat?'on':''}" data-action="toggle-auto" role="switch" aria-checked="${player.autoCombat}"></span>Auto-combat <span class="dim">· attacks every 2.4s</span></div><button class="button small ghost" data-action="retreat">Retreat</button></div></div><div class="panel"><div class="panel-header"><div class="panel-title">ENCOUNTER LOG</div><span class="panel-kicker">Most recent first</span></div><div class="panel-body"><div class="battle-log">${c.log.map(l=>`<p class="${l.cls}">${escapeHtml(l.text)}</p>`).join('')}</div><div class="divider"></div>${bar('MANA',player.mana,d.maxMana,'mana')}<div class="small-text muted" style="margin-top:9px">Mana regenerates slightly after each turn. Skills have individual cooldowns. Guard reduces the next incoming hit.</div></div></div></div>`:`<div class="panel"><div class="empty-state"><div class="empty-icon">${z.symbol}</div><div class="panel-title" style="margin-bottom:8px">THE ROAD IS QUIET — FOR NOW</div>Choose <strong>Seek an encounter</strong> to begin a fight. Combat is turn-based by default: attack, use a class skill, guard, or drink a draught. Enable auto-combat during an encounter to let your character fight on a timer. The game only progresses while open.</div></div>`}
+  ${c?`<div class="combat-layout"><div class="panel battle-scene"><div class="battle-topline"><span>${z.name}</span><span>${c.enemy.boss?'ELITE ENCOUNTER':'HOSTILE CONTACT'} · ROUND ${c.round+1}</span></div><div class="battle-art"><div class="enemy-glyph">${c.enemy.symbol}</div></div><div class="enemy-name">${c.enemy.name}</div><div class="enemy-subtitle">${c.enemy.type} · LEVEL ${c.enemy.level}</div><div class="enemy-bars">${bar('ENEMY VITALITY',c.enemy.hp,c.enemy.maxHp,'hp')}</div><div class="divider"></div><div class="bar-row"><span>YOUR HEALTH</span><strong>${fmt(player.hp)} / ${fmt(d.maxHp)}</strong></div><div class="progress-track"><div class="progress-fill hp" style="width:${clamp(player.hp/d.maxHp*100,0,100)}%"></div></div><div class="combat-actions"><button class="button" data-action="attack">⚔ Basic attack</button>${allSkills().filter(s=>s.type==='Active'&&player.unlockedSkills.includes(s.id)).map(s=>`<button class="button secondary" data-skill="${s.id}">${s.icon} ${s.name}</button>`).join('')}<button class="button secondary" data-action="guard">⛨ Guard</button><button class="button secondary" data-action="potion">✚ Ashen Draught (${player.potions})</button></div><div class="auto-row"><div class="toggle-label"><span class="toggle ${player.autoCombat?'on':''}" data-action="toggle-auto" role="switch" aria-checked="${player.autoCombat}"></span>Auto-combat <span class="dim">· attacks every 2.4s</span></div><button class="button small ghost" data-action="retreat">Retreat</button></div></div><div class="panel"><div class="panel-header"><div class="panel-title">ENCOUNTER LOG</div><span class="panel-kicker">Most recent first</span></div><div class="panel-body"><div class="battle-log">${c.log.map(l=>`<p class="${l.cls}">${escapeHtml(l.text)}</p>`).join('')}</div><div class="divider"></div>${bar('MANA',player.mana,d.maxMana,'mana')}<div class="small-text muted" style="margin-top:9px">Mana regenerates slightly after each turn. Skills have individual cooldowns. Guard reduces the next incoming hit.</div></div></div></div>`:`<div class="panel"><div class="empty-state"><div class="empty-icon">${z.symbol}</div><div class="panel-title" style="margin-bottom:8px">THE ROAD IS QUIET — FOR NOW</div>Choose <strong>Seek an encounter</strong> to begin a fight. Combat is turn-based by default: attack, use a skill, guard, or drink a draught. Enable auto-combat during an encounter to let your character fight on a timer. The game only progresses while open.</div></div>`}
   <div class="section-heading"><h2>EXPEDITION RULES</h2><span>Prototype combat model</span></div><div class="grid three"><div class="stat-card"><div class="stat-label">Manual Control</div><div class="stat-value">100%</div><div class="stat-sub">Every action can be chosen by you.</div></div><div class="stat-card"><div class="stat-label">Optional Automation</div><div class="stat-value">2.4s</div><div class="stat-sub">Auto attacks while a fight is active.</div></div><div class="stat-card"><div class="stat-label">Offline Progress</div><div class="stat-value">NONE</div><div class="stat-sub">Closing the game pauses all progression.</div></div></div>`;
 }
 function renderCharacter() {
-  const d=derived();const attrs=[['str','Strength','Weapon damage and physical force.'],['int','Intellect','Spell damage and mana reserves.'],['vit','Vitality','Maximum health and durability.'],['agi','Agility','Critical chance and evasion.']];
+  const d=derived();const attrs=[['str','Strength','Weapon damage and physical force.'],['int','Intellect','Spell, staff, and wand damage, plus mana reserves.'],['vit','Vitality','Maximum health and durability.'],['agi','Agility','Critical chance and evasion.']];
+  const absorbed=(player.absorbedRaces||[]).length;
   return `<div class="character-sheet"><div class="panel"><div class="panel-header"><div class="panel-title">CHARACTER ATTRIBUTES</div><span class="tag">${player.statPoints} POINTS TO SPEND</span></div><div class="panel-body">${attrs.map(([key,label,desc])=>`<div class="attribute-row"><div><div class="attribute-name">${label}</div><div class="attribute-desc">${desc}</div></div><div class="attribute-number">${d[key]}</div><div class="attribute-actions"><button data-stat="${key}" ${player.statPoints<=0?'disabled':''} title="Allocate ${label}">+</button></div></div>`).join('')}</div></div>
-    <div class="panel"><div class="panel-header"><div class="panel-title">IDENTITY & PROFILE</div><span class="panel-kicker">Origin record</span></div><div class="panel-body"><div class="character-summary"><div class="avatar-medallion">${RACES[player.race].symbol}</div><div><div class="char-name">${escapeHtml(player.name)}</div><div class="char-line">Level ${player.level} · ${RACES[player.race].name} ${CLASSES[player.classId].name}</div><div class="title-chip">✦ ${escapeHtml(currentTitle())}</div></div></div><div class="divider"></div><div class="race-class-grid"><div class="info-chip"><strong>${RACES[player.race].name}</strong><span>${RACES[player.race].motto}<br>${RACES[player.race].trait}</span></div><div class="info-chip"><strong>${CLASSES[player.classId].subtitle}</strong><span>${CLASSES[player.classId].desc}</span></div></div><div class="divider"></div><div class="kv-grid"><div class="kv"><div class="kv-label">Total Experience</div><div class="kv-value">${fmt(player.xpTotal)}</div></div><div class="kv"><div class="kv-label">Enemies Defeated</div><div class="kv-value">${fmt(player.statsRecord.enemiesSlain)}</div></div><div class="kv"><div class="kv-label">Bosses Defeated</div><div class="kv-value">${fmt(player.statsRecord.bossesSlain)}</div></div><div class="kv"><div class="kv-label">Highest Damage</div><div class="kv-value">${fmt(player.statsRecord.highestDamage)}</div></div></div><div class="divider"></div><div class="panel-kicker" style="margin-bottom:8px">COMBAT PROFILE</div><div class="kv-grid"><div class="kv"><div class="kv-label">Attack Power</div><div class="kv-value">${fmt(d.attack)}</div></div><div class="kv"><div class="kv-label">Spell Power</div><div class="kv-value">${fmt(d.magic)}</div></div><div class="kv"><div class="kv-label">Defense</div><div class="kv-value">${fmt(d.defense)}</div></div><div class="kv"><div class="kv-label">Critical / Dodge</div><div class="kv-value">${d.crit.toFixed(1)}% / ${d.dodge.toFixed(1)}%</div></div></div></div></div></div>
-    <div class="panel" style="margin-top:14px"><div class="panel-header"><div class="panel-title">TITLES & EPITHETS</div><span class="panel-kicker">Earned, not purchased</span></div><div class="panel-body"><div class="title-row">${player.titles.map(t=>`<button class="title-option ${player.activeTitle===t?'active':''}" data-title="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('')}</div><div class="small-text muted" style="margin-top:10px">Titles are earned through milestones and story achievements. Select one to display across your profile.</div></div></div>`;
+    <div class="panel"><div class="panel-header"><div class="panel-title">IDENTITY & PROFILE</div><span class="panel-kicker">Origin record</span></div><div class="panel-body"><div class="character-summary"><div class="avatar-medallion">${RACES[player.race].symbol}</div><div><div class="char-name">${escapeHtml(player.name)}</div><div class="char-line">Level ${player.level} · ${RACES[player.race].name} Wayfarer</div>${currentTitle()?`<div class="title-chip" data-v95-title="${escapeHtml(currentTitle())}">✦ ${escapeHtml(currentTitle())}</div>`:''}</div></div><div class="divider"></div><div class="race-class-grid"><div class="info-chip"><strong>${RACES[player.race].name}</strong><span>${RACES[player.race].motto}<br>${RACES[player.race].trait}</span></div><div class="info-chip"><strong>Bloodline Mastery</strong><span>${absorbed} / 8 bloodlines absorbed.<br>All weapons and spells are usable without class limits.</span></div></div><div class="divider"></div><div class="kv-grid"><div class="kv"><div class="kv-label">Total Experience</div><div class="kv-value">${fmt(player.xpTotal)}</div></div><div class="kv"><div class="kv-label">Enemies Defeated</div><div class="kv-value">${fmt(player.statsRecord.enemiesSlain)}</div></div><div class="kv"><div class="kv-label">Bosses Defeated</div><div class="kv-value">${fmt(player.statsRecord.bossesSlain)}</div></div><div class="kv"><div class="kv-label">Highest Damage</div><div class="kv-value">${fmt(player.statsRecord.highestDamage)}</div></div></div><div class="divider"></div><div class="panel-kicker" style="margin-bottom:8px">COMBAT PROFILE</div><div class="kv-grid"><div class="kv"><div class="kv-label">Attack Power</div><div class="kv-value">${fmt(d.attack)}</div></div><div class="kv"><div class="kv-label">Spell Power</div><div class="kv-value">${fmt(d.magic)}</div></div><div class="kv"><div class="kv-label">Defense</div><div class="kv-value">${fmt(d.defense)}</div></div><div class="kv"><div class="kv-label">Critical / Dodge</div><div class="kv-value">${d.crit.toFixed(1)}% / ${d.dodge.toFixed(1)}%</div></div></div></div></div></div>
+    <div class="panel" style="margin-top:14px"><div class="panel-header"><div class="panel-title">TITLES & EPITHETS</div><span class="panel-kicker">Earned, not purchased</span></div><div class="panel-body"><div class="title-row"><button class="title-option ${!player.activeTitle?'active':''}" data-title="">None (Clear Title)</button>${player.titles.map(t=>`<button class="title-option ${player.activeTitle===t?'active':''}" data-title="${escapeHtml(t)}" data-v95-title="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('')}</div><div class="small-text muted" style="margin-top:10px">Titles are earned through milestones and story achievements. Select one to display across your profile, or clear it.</div></div></div>`;
 }
-function itemStatsText(item) {return Object.entries(item.stats).map(([k,v])=>`+${v} ${({atk:'ATK',def:'DEF',hp:'HP',mana:'MANA',magic:'MAGIC'}[k]||k.toUpperCase())}`).join(' · ');}
+function itemStatsText(item) {const L={atk:'ATK',def:'DEF',hp:'HP',mana:'MANA',magic:'MAGIC',crit:'CRIT%',dodge:'DODGE%',lifesteal:'LIFESTEAL%',counterChance:'COUNTER%',armorPen:'PIERCE%',reflect:'REFLECT%',manaOnHit:'MANA LEECH',doubleStrike:'ECHO%'};return Object.entries(item.stats||{}).filter(([,v])=>Number(v)>0).map(([k,v])=>`+${v} ${L[k]||k.toUpperCase()}`).join(' · ');}
 function renderInventory() {
   const slots=[['weapon','⚔','Weapon'],['armor','⛨','Armor'],['ring','◈','Relic / Ring']];
-  const items=[...player.inventory].sort((a,b)=>['mythic','legendary','epic','rare','uncommon','common'].indexOf(a.rarity)-['mythic','legendary','epic','rare','uncommon','common'].indexOf(b.rarity));
+  const rRank=['cataclysm','immortal','divine','ancient','prismatic','mythical','mythic','legendary','epic','rare','uncommon','common'];
+  const items=[...player.inventory].sort((a,b)=>rRank.indexOf(a.rarity)-rRank.indexOf(b.rarity));
   return `<div class="inventory-grid"><div class="panel"><div class="panel-header"><div class="panel-title">EQUIPPED RELICS</div><span class="panel-kicker">Three equipment slots</span></div><div class="panel-body">${slots.map(([key,icon,label])=>{const item=player.equipment[key];return `<div class="equipment-slot"><div class="slot-left"><div class="slot-icon">${icon}</div><div><div class="slot-label">${label}</div><div class="slot-item ${item?`rarity-${item.rarity}`:''}">${item?escapeHtml(item.name):'Empty slot'}</div>${item?`<div class="item-meta">${item.rarity.toUpperCase()} · ${itemStatsText(item)}</div>`:''}</div></div>${item?`<button class="button small secondary" data-unequip="${key}">Unequip</button>`:'<span class="dim small-text">—</span>'}</div>`}).join('')}<div class="divider"></div><div class="panel-kicker" style="margin-bottom:8px">CARRIED SUPPLIES</div><div class="kv-grid"><div class="kv"><div class="kv-label">Ashen Draughts</div><div class="kv-value">${player.potions}</div></div><div class="kv"><div class="kv-label">Ash Fragments</div><div class="kv-value">${fmt(player.ash)}</div></div></div><div class="small-text muted" style="margin-top:10px">Ash fragments are a rare crafting currency. A full crafting and relic enhancement system is planned; fragments are tracked now but not yet spendable.</div></div></div>
   <div class="panel"><div class="panel-header"><div class="panel-title">INVENTORY</div><span class="panel-kicker">${player.inventory.length} item(s)</span></div><div class="panel-body">${items.length?`<div class="item-list">${items.map(item=>`<div class="item-row"><div class="item-icon">${item.icon}</div><div class="item-main"><div class="item-name rarity-${item.rarity}">${escapeHtml(item.name)}</div><div class="item-meta">${item.rarity.toUpperCase()} · LEVEL ${item.level} · ${item.slot.toUpperCase()}</div><div class="item-stats">${itemStatsText(item)}</div></div><div class="button-row"><button class="button small" data-equip="${item.id}">Equip</button><button class="button small ghost" data-sell="${item.id}">Sell</button></div></div>`).join('')}</div>`:`<div class="empty-state"><div class="empty-icon">▣</div>Your pack is empty. Defeated enemies may drop equipment; guardians always leave something behind.</div>`}</div></div></div>`;
 }
 function renderSkills() {
-  const skills=SKILLS[player.classId];
-  return `<div class="grid two"><div class="panel"><div class="panel-header"><div class="panel-title">${CLASSES[player.classId].name.toUpperCase()} DISCIPLINE</div><span class="tag">${player.skillPoints} SKILL POINTS</span></div><div class="panel-body"><div class="hero-overline">${CLASSES[player.classId].subtitle.toUpperCase()}</div><div class="hero-title" style="font-size:17px">A path, not a prison.</div><p class="small-text muted" style="line-height:1.7">Your class establishes a starting discipline. Future class evolutions will branch from this foundation; the current build contains the first four nodes of each class tree.</p><div class="kv-grid"><div class="kv"><div class="kv-label">Learned Skills</div><div class="kv-value">${player.unlockedSkills.length} / ${skills.length}</div></div><div class="kv"><div class="kv-label">Skill Points</div><div class="kv-value">${player.skillPoints}</div></div></div></div></div><div class="panel"><div class="panel-header"><div class="panel-title">ACTIVE SKILLS</div><span class="panel-kicker">Available in combat</span></div><div class="panel-body">${skills.filter(s=>s.type==='Active').map(s=>`<div class="quest-row"><div><div class="quest-name">${s.icon} ${s.name}</div><div class="quest-desc">${s.desc}</div></div><span class="tag">${player.unlockedSkills.includes(s.id)?'LEARNED':`LV ${s.level}`}</span></div>`).join('')}</div></div></div>
-  <div class="section-heading"><h2>CLASS SKILL TREE</h2><span>More branches planned</span></div><div class="skill-grid">${skills.map(s=>{const learned=player.unlockedSkills.includes(s.id);const can=player.level>=s.level&&player.skillPoints>=s.cost;return `<div class="skill-card ${learned?'':'locked'}"><div class="skill-icon">${s.icon}</div><div class="skill-name">${s.name}</div><div class="skill-description">${s.desc}</div><div class="skill-footer"><span>${s.type.toUpperCase()} · ${learned?'LEARNED':`LV ${s.level} · ${s.cost} SP`}</span>${learned?'<span class="tag">KNOWN</span>':`<button class="button small ${can?'':'secondary'}" data-buy-skill="${s.id}" ${can?'':'disabled'}>Learn</button>`}</div></div>`}).join('')}</div>
-  <div class="notice" style="margin-top:14px">Racial evolution trees, advanced class evolutions, hybrid techniques, and deeper skill branches are part of the long-term progression plan. No prestige or forced character reset system is planned.</div>`;
+  const skills=allSkills();
+  return `<div class="grid two"><div class="panel"><div class="panel-header"><div class="panel-title">WAYFARER GRIMOIRE</div><span class="tag">${player.skillPoints} SKILL POINTS</span></div><div class="panel-body"><div class="hero-overline">UNBOUND DISCIPLINES</div><div class="hero-title" style="font-size:17px">Every path is yours.</div><p class="small-text muted" style="line-height:1.7">No class locks your growth. Combine martial strikes, arcane spells, shadow finishers, and covenant rites freely.</p><div class="kv-grid"><div class="kv"><div class="kv-label">Learned Skills</div><div class="kv-value">${player.unlockedSkills.length} / ${skills.length}</div></div><div class="kv"><div class="kv-label">Skill Points</div><div class="kv-value">${player.skillPoints}</div></div></div></div></div><div class="panel"><div class="panel-header"><div class="panel-title">ACTIVE SKILLS</div><span class="panel-kicker">Available in combat</span></div><div class="panel-body">${skills.filter(s=>s.type==='Active').slice(0,8).map(s=>`<div class="quest-row"><div><div class="quest-name">${s.icon} ${s.name}</div><div class="quest-desc">${s.desc}</div></div><span class="tag">${player.unlockedSkills.includes(s.id)?'LEARNED':`LV ${s.level}`}</span></div>`).join('')}</div></div></div>
+  <div class="section-heading"><h2>ALL TECHNIQUES &amp; PASSIVES</h2><span>Usable by any character</span></div><div class="skill-grid">${skills.map(s=>{const learned=player.unlockedSkills.includes(s.id);const can=player.level>=s.level&&player.skillPoints>=s.cost;return `<div class="skill-card ${learned?'':'locked'}"><div class="skill-icon">${s.icon}</div><div class="skill-name">${s.name}</div><div class="skill-description">${s.desc}</div><div class="skill-footer"><span>${s.type.toUpperCase()} · ${learned?'LEARNED':`LV ${s.level} · ${s.cost} SP`}</span>${learned?'<span class="tag">KNOWN</span>':`<button class="button small ${can?'':'secondary'}" data-buy-skill="${s.id}" ${can?'':'disabled'}>Learn</button>`}</div></div>`}).join('')}</div>
+  <div class="notice" style="margin-top:14px">Reset attributes anytime with the Mirror of Unmaking on the Character page to shift between physical and arcane builds.</div>`;
 }
 function renderJournal() {
-  return `<div class="grid two"><div class="panel"><div class="panel-header"><div class="panel-title">DISCOVERED FRAGMENTS</div><span class="panel-kicker">${player.journal.length} / ${Object.keys(LORE).length} in this build</span></div><div class="panel-body">${player.journal.map(id=>{const entry=LORE[id];return `<div class="lore-card"><div class="lore-title">${entry.title}</div><div class="lore-meta">${entry.category}</div><div class="lore-text">“${entry.text}”</div></div>`}).join('')}${Object.keys(LORE).filter(id=>!player.journal.includes(id)).map(id=>`<div class="lore-card" style="opacity:.45"><div class="lore-title">Undiscovered Fragment</div><div class="lore-meta">${id==='bell_knight'?'Greyfen Road':id==='drowned'?'Drowned Chapel':'Blackroot Hollow'}</div><div class="lore-text">The details remain beyond your current discoveries.</div></div>`).join('')}</div></div><div class="panel"><div class="panel-header"><div class="panel-title">QUESTS & RUMORS</div><span class="panel-kicker">Story is optional</span></div><div class="panel-body"><div class="quest-row"><div><div class="quest-name">Roadside Silence</div><div class="quest-desc">Defeat five enemies along Greyfen Road. A local rumor says the bell-keeper's lantern is still lit.</div></div><span class="quest-progress">${Math.min(5,player.quests.road)}/5</span></div><div class="quest-row"><div><div class="quest-name">The Bell at Greyfen</div><div class="quest-desc">Find and defeat the Bell-Riven Knight, the guardian of the old road.</div></div><span class="quest-progress">${player.quests.bell?'COMPLETE':'PENDING'}</span></div><div class="quest-row"><div><div class="quest-name">A Choir Beneath the Water</div><div class="quest-desc">Reach the Drowned Chapel and discover what remains of its congregation.</div></div><span class="quest-progress">${player.journal.includes('drowned')?'DISCOVERED':'UNKNOWN'}</span></div><div class="quest-row"><div><div class="quest-name">The Thing Under the Trees</div><div class="quest-desc">Investigate Blackroot Hollow and the buried shape beneath its roots.</div></div><span class="quest-progress">${player.journal.includes('root')?'DISCOVERED':'UNKNOWN'}</span></div><div class="divider"></div><div class="small-text muted">The story is delivered through optional records, environmental notes, and character fragments. The main progression does not require memorizing lore.</div></div></div></div>`;
+  const loreRegion = id => {
+    const alias = { opening:'greyfen', bell_knight:'greyfen', drowned:'chapel', root:'blackroot' };
+    const zId = alias[id] || id;
+    return ZONES[zId]?.name || (LORE[id]?.category ? 'Uncharted Region' : 'Unknown Region');
+  };
+  return `<div class="grid two"><div class="panel"><div class="panel-header"><div class="panel-title">DISCOVERED FRAGMENTS</div><span class="panel-kicker">${player.journal.length} / ${Object.keys(LORE).length} in this build</span></div><div class="panel-body">${player.journal.map(id=>{const entry=LORE[id];return entry?`<div class="lore-card"><div class="lore-title">${entry.title}</div><div class="lore-meta">${entry.category}</div><div class="lore-text">“${entry.text}”</div></div>`:''}).join('')}${Object.keys(LORE).filter(id=>!player.journal.includes(id)).map(id=>`<div class="lore-card" style="opacity:.45"><div class="lore-title">Undiscovered Fragment</div><div class="lore-meta">${escapeHtml(loreRegion(id))}</div><div class="lore-text">The details remain beyond your current discoveries.</div></div>`).join('')}</div></div><div class="panel"><div class="panel-header"><div class="panel-title">QUESTS & RUMORS</div><span class="panel-kicker">Story is optional</span></div><div class="panel-body"><div class="quest-row"><div><div class="quest-name">Roadside Silence</div><div class="quest-desc">Defeat five enemies along Greyfen Road. A local rumor says the bell-keeper's lantern is still lit.</div></div><span class="quest-progress">${Math.min(5,player.quests.road)}/5</span></div><div class="quest-row"><div><div class="quest-name">The Bell at Greyfen</div><div class="quest-desc">Find and defeat the Bell-Riven Knight, the guardian of the old road.</div></div><span class="quest-progress">${player.quests.bell?'COMPLETE':'PENDING'}</span></div><div class="quest-row"><div><div class="quest-name">A Choir Beneath the Water</div><div class="quest-desc">Reach the Drowned Chapel and discover what remains of its congregation.</div></div><span class="quest-progress">${player.journal.includes('drowned')?'DISCOVERED':'UNKNOWN'}</span></div><div class="quest-row"><div><div class="quest-name">The Thing Under the Trees</div><div class="quest-desc">Investigate Blackroot Hollow and the buried shape beneath its roots.</div></div><span class="quest-progress">${player.journal.includes('root')?'DISCOVERED':'UNKNOWN'}</span></div><div class="divider"></div><div class="small-text muted">The story is delivered through optional records, environmental notes, and character fragments. The main progression does not require memorizing lore.</div></div></div></div>`;
 }
 function renderRecords() {
   const hours=Math.floor(player.statsRecord.timePlayed/3600);const mins=Math.floor((player.statsRecord.timePlayed%3600)/60);const unlocked=ACHIEVEMENTS.filter(a=>player.achievements.includes(a.id)).length;
@@ -602,7 +764,7 @@ document.addEventListener('click',e=>{
   const zone=e.target.closest('[data-zone]');if(zone){setZone(zone.dataset.zone);return;}
   const skill=e.target.closest('[data-skill]');if(skill){useSkill(skill.dataset.skill);return;}
   const stat=e.target.closest('[data-stat]');if(stat){allocateStat(stat.dataset.stat);return;}
-  const title=e.target.closest('[data-title]');if(title){if(player.titles.includes(title.dataset.title)){player.activeTitle=title.dataset.title;render();saveApp();}return;}
+  const title=e.target.closest('[data-title]');if(title){const next=title.dataset.title||'';if(!next||player.titles.includes(next)){player.activeTitle=next;render();saveApp();}return;}
   const equip=e.target.closest('[data-equip]');if(equip){equipItem(equip.dataset.equip);return;}
   const sell=e.target.closest('[data-sell]');if(sell){sellItem(sell.dataset.sell);return;}
   const unequip=e.target.closest('[data-unequip]');if(unequip){const slot=unequip.dataset.unequip;const item=player.equipment[slot];if(item){player.inventory.push(item);player.equipment[slot]=null;const d=derived();player.hp=Math.min(player.hp,d.maxHp);player.mana=Math.min(player.mana,d.maxMana);render();saveApp();}return;}
@@ -636,5 +798,6 @@ if(player){
   showCharacterCreation(false);
 }
 setInterval(tick,500);
-window.addEventListener('beforeunload',saveApp);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveApp();else lastTick=Date.now();});
+window.addEventListener('beforeunload',()=>{saveApp();syncServerSave(true);});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){saveApp();syncServerSave(true);}else lastTick=Date.now();});
+pullServerSave();

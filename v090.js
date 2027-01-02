@@ -36,7 +36,8 @@ const queue=[];
 function scene(kind,title,lines){
   if(q('.v9-scene'))return queue.push([kind,title,lines]);
   const mini=player?.autoCombat&&kind!=='new',d=document.createElement('div');d.className='v9-scene'+(mini?' mini':'');
-  d.innerHTML=`<div class="v9-card ${kind}" role="status"><div class="v9-em">${kind==='lose'?'💀':'👑'}</div><h3>${h(title)}</h3>${lines.map((l,i)=>`<p style="animation-delay:${.5+i*.15}s">${h(l)}</p>`).join('')}${Array.from({length:14},(_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${(i%7)*.25}s"></i>`).join('')}</div>`;
+  const em=typeof window.v93IconMarkup==='function'?window.v93IconMarkup(kind==='lose'?'skull':'crown','v93-em-svg'):'';
+  d.innerHTML=`<div class="v9-card ${kind}" role="status"><div class="v9-em" data-v93-svg="1">${em}</div><h3>${h(title)}</h3>${lines.map((l,i)=>`<p style="animation-delay:${.5+i*.15}s">${h(l)}</p>`).join('')}${Array.from({length:14},(_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${(i%7)*.25}s"></i>`).join('')}</div>`;
   document.body.append(d);
   let shut=false;const close=()=>{if(shut)return;shut=true;d.firstChild.classList.add('v9-out');setTimeout(()=>{d.remove();if(queue.length)scene(...queue.shift());},360);};
   d.firstChild.onclick=close;setTimeout(close,mini?1500:kind==='new'?4200:2800);
@@ -51,9 +52,10 @@ const od=window.defeat;window.defeat=(...a)=>{
 const oe=window.enemyTurn;window.enemyTurn=(...a)=>{
   const c=player.combat;if(!c)return oe(...a);
   const heavy=c.intent==='heavy',parry=heavy&&c.guard,atk=c.enemy.atk;
-  if(heavy){c.enemy.atk=parry?0:Math.round(atk*1.8);addLog(parry?`You parry the heavy blow and stagger ${c.enemy.name}.`:`${c.enemy.name} swings a heavy blow.`,parry?'log-good':'log-rare');}
+  const hm=window.COC_BALANCE?.heavyMult??1.55,hc=window.COC_BALANCE?.heavyChance??0.22;
+  if(heavy){c.enemy.atk=parry?0:Math.round(atk*hm);addLog(parry?`You parry the heavy blow and stagger ${c.enemy.name}.`:`${c.enemy.name} swings a heavy blow.`,parry?'log-good':'log-rare');}
   if(parry)c.stagger=true;
-  const r=oe(...a);c.enemy.atk=atk;c.intent=!heavy&&Math.random()<.28?'heavy':'';return r;
+  const r=oe(...a);c.enemy.atk=atk;c.intent=!heavy&&Math.random()<hc?'heavy':'';return r;
 };
 const pd=window.playerDamage;window.playerDamage=(...a)=>{
   const hit=pd(...a),c=player.combat;if(!c)return hit;
@@ -67,22 +69,25 @@ const oa=window.autoTurn;window.autoTurn=(...a)=>player?.autoCombat&&player.comb
 const LOCK={skills:2,quests:2,travel:3,journal:4,codex:5,records:6,heritage:7,forge:8,contracts:10,professions:12,delves:14,kingdoms:18};
 const lock=document.createElement('style');document.head.append(lock);
 function tabs(){
-  const open=Object.keys(LOCK).filter(k=>player.level>=LOCK[k]);
+  const lv=player?player.level:0;
+  const open=player?Object.keys(LOCK).filter(k=>lv>=LOCK[k]):[];
   lock.textContent=Object.keys(LOCK).filter(k=>!open.includes(k)).map(k=>`[data-tab="${k}"]{display:none!important}`).join('');
-  document.querySelectorAll('.v070-nav-items').forEach(g=>{const b=[...g.querySelectorAll('[data-tab]')];if(b.length)g.parentElement.style.display=b.every(x=>player.level<(LOCK[x.dataset.tab]||1))?'none':'';});
+  document.querySelectorAll('.v070-nav-items').forEach(g=>{const b=[...g.querySelectorAll('[data-tab]')];if(b.length)g.parentElement.style.display=b.every(x=>lv<(LOCK[x.dataset.tab]||1))?'none':'';});
+  if(!player)return;
   const seen=player.tabsSeen||=open.slice(),fresh=open.filter(k=>!seen.includes(k));
   if(!fresh.length)return;
   seen.push(...fresh);saveApp();
   setTimeout(()=>scene('new','New tab unlocked',fresh.map(k=>q(`.nav-button[data-tab="${k}"]`)?.textContent.replace(/^[^A-Za-z]+/,'').trim()||k)),60);
 }
+tabs();
 const or=window.render;window.render=(...a)=>{
-  or(...a);if(!player)return;tabs();
+  or(...a);tabs();if(!player)return;
   const c=player.combat,stage=q('.pixel-battle-stage');
   if(activeTab==='hunt'&&c&&stage&&!q('.v9-fight'))stage.insertAdjacentHTML('afterend',`<div class="v9-fight"><span>Ember <b>${'◆'.repeat(c.ember||0)}${'◇'.repeat(3-(c.ember||0))}</b></span>${c.stagger?'<span>Enemy staggered</span>':c.intent==='heavy'?'<span class="v9-warn">Heavy blow coming. Guard to parry.</span>':''}</div>`);
 };
 
 // Item details and comparison
-const LABEL={atk:'Attack',magic:'Magic',def:'Defense',hp:'Health',mana:'Mana',crit:'Crit',dodge:'Dodge'};
+const LABEL={atk:'Attack',magic:'Magic',def:'Defense',hp:'Health',mana:'Mana',crit:'Crit %',dodge:'Dodge %',lifesteal:'Lifesteal %',counterChance:'Counter %',armorPen:'Pierce %',reflect:'Reflect %',manaOnHit:'Mana Leech',doubleStrike:'Echo Strike %'};
 const modal=q('#modal'),back=q('#modal-backdrop');
 function details(it,icon,label,action){
   const prev=back.classList.contains('hidden')?null:[...modal.childNodes],eq=player.equipment?.[it.slot];

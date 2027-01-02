@@ -1,8 +1,41 @@
-# Crown of Cinders — Master To-Do & Bug-Fix Handoff (after v0.9.1)
+# Crown of Cinders — Master To-Do & Bug-Fix Handoff (v0.9.5)
 
-> **Handoff note (updated after v0.9.1 live playtest + source math audit):**
-> Work **top down** (P0 → P1 → P2 → P3 → P4). The creative director may reorder at any time.
-> **After every update:** keep `TODO.md`, `HANDOFF.md`, `CHANGELOG.md`, and `README.md` current; remove stale docs when replaced; commit and push to GitHub (`lumisphere7/crown-of-cinders`).
+> **Handoff note (updated for v0.9.5 — The Sovereign Atlas Update):**
+> All items below come directly from the latest creative-director playtest, prioritized P0 → P4 and implemented in `v095.js` and updated core scripts.
+> **After every update:** keep `TODO.md`, `HANDOFF.md`, `CHANGELOG.md`, and `README.md` current; remove stale docs when replaced.
+
+## v0.9.5 Playtest Roadmap (Prioritized)
+
+### P0 — Critical Bugs & Broken Flows
+- [x] **Unlock Kingdom 2 (`The Veyrath Dominion`) with Chronicle Code** — set `player.kingdomFlags.veyrethOpen = true` and mark Avarr defeated so all 18 regions & both kingdoms open immediately.
+- [x] **Allow removing `Wayfarer` title** — stop forcing `'Wayfarer'` fallback when `player.activeTitle === ''`; add a `None (Clear Title)` option.
+- [x] **Fix Inventory sort-by-rarity order** — replace outdated 6-tier `RARITY_ORDER` with the true 10-tier descending order (`Cataclysm` at the top → `Common` at the bottom).
+- [x] **Replace old icons in Enemy Drop inspection modal** — render crisp `v093.js` inline SVG sigils and rarity aura frames in `.codex-drop-list`.
+- [x] **Fix Tutorial over-dimming** — remove stacked double-opacity backdrop so the screen is only lightly dimmed (`~40%`) and the target button stays 100% bright & crisp above the cutout.
+- [x] **Remove outdated Travel footnote** — replace *"The world is not finished"* with accurate two-kingdom cartography lore.
+
+### P1 — Scaling, Stacking, Sell Values & Endgame Kit
+- [x] **Stack duplicate unequipped items (`×N`)** in Inventory instead of repeating identical rows.
+- [x] **Show item Sell Value (and Forge Shards)** in the Item Details popup when clicking an item.
+- [x] **Dramatically widen tier-to-tier gear scaling** — make each rarity tier leagues stronger than the last, scaling endgame **Cataclysm** stats into the **millions**.
+- [x] **Expand Chronicle Code OP kit** — full 10-slot **Cataclysm / Immortal / Divine** loadout with million-scale endgame stats + all 6 mounts unlocked.
+
+### P2 — Hunt Skills, Field Archive & Mount System
+- [x] **Hunt Techniques & Spells overhaul** — compact scrolling list, live **search bar**, and per-skill **Pin / Unpin** button right on each skill (unlimited pins, pinned always sorted first).
+- [x] **Field Archive cap `1,000 → 5,000` + `Clear All` button** inside the full Field Archive modal (in-game confirmation).
+- [x] **Kingdom Mount Stable** — 6 unlockable mounts (**3 in Gloam Marches**, **3 in Veyrath Dominion**) scaling travel speed up to **65% faster**, plus **`3.5×` longer inter-kingdom crossing time**.
+
+### P3 — Visual Overhauls (Maps, Berserk Auras, Titles & Color Variety)
+- [x] **Revamp both Travel maps** with brand-new detailed dark-fantasy pixel-art illustrations matching **The Gloam Marches** and **The Veyrath Dominion**, plus clearer active-route visuals and next-destination markers.
+- [x] **Insane escalating rarity auras** — dramatic multi-color spinning halos, overflowing glows, shimmer, and blazing supernova energy on **Divine**, **Immortal**, and **Cataclysm**.
+- [x] **Title color variety & difficulty-scaled auras** — unique colors and progressively wilder animated auras across titles in topbar, profile, and title selector.
+- [x] **Rich semantic color variety across all 9 themes** — distinct harmonious colors for NPC Shops, Shrines/Events, Skills/Arcane, Combat/Elites, Unlocks/New, and Professions while preserving every theme's identity.
+
+### P4 — Extra Polish & Verification
+- [x] **Sovereign Tier Set Bonus** banner (4+ / 6+ / 8+ Divine+ pieces equipped) & Bestiary Progress readout.
+- [x] Full headless Chromium playtest, visual inspection of maps/auras/themes, and packaged `crown-of-cinders-v0.9.5.zip`.
+
+---
 
 ## Director's Long-Term Vision
 - **Kingdom 1 (The Gloam Marches):** Introductory kingdom teaching core mechanics smoothly. Fast, welcoming, clear progression.
@@ -10,7 +43,44 @@
 - **Kingdom 3 → Kingdom 10:** Power scaling really takes off. **Kingdom 10 is endgame.**
 - **Target Playthrough Length:** **50–150 hours** for a human player across the full 10-kingdom game.
 - **Feel:** Huge variety of items/equipment, meaningful upgrades that make you feel noticeably stronger, strong visual consistency, good music, and crisp animations.
-- **Rules reminder:** No new image generation or pixel art outside travel maps (`assets/map-gloam.png`, `assets/map-veyreth.png`). Use theme CSS variables (`--panel`, `--line`, `--gold`, `--text`, `--muted`)—never hard-code new colors. Plain in-game popups, no redundant/filler text, developer panel stays removed. Breaking saves is allowed, **but always state it clearly**. Do **not** call anything `1.0` until the Windows `.exe` for a friend is ready.
+- **Rules reminder:** Use theme CSS variables (`--panel`, `--line`, `--gold`, `--text`, `--muted`) plus harmonious semantic accents. Plain in-game popups, no redundant/filler text, developer panel stays removed. Breaking saves is allowed, **but always state it clearly**. Do **not** call anything `1.0` until the Windows `.exe` for a friend is ready.
+
+---
+
+## v0.9.4 Completed (Balance, Clarity, Combat Expansion & QoL)
+- [x] **Nerf Lifesteal:** Cap reduced to **25%** across `game.js`, `v060.js`, and `v093.js`; per-hit heal capped at **12% of max HP** in `expansion.js`; passive/bloodline lifesteal tuned to **2%–4%**.
+- [x] **Clear mechanical descriptions on all 68 skills** (including *Night Dividend*), surfaced inside highlighted `.v94-skill-mech` readouts.
+- [x] **Verify & fix all 9 themes under Design Variation 1:** Scoped obsidian backdrop to `ember` and replaced hardcoded accent colors with theme CSS variables (`color-mix`).
+- [x] **Chronicle Code input in Settings** (SHA-256 hash-verified; plaintext code withheld from codebase and docs).
+- [x] **Combo Chain** (`×1.00` → `×1.50`), **Status Effects** (`Bleed`, `Burn`, `Sunder`, `Rooted`), **Enemy Archetype Weaknesses** (`+20%` damage), and **Elite Champions** (6 affixes).
+- [x] **Floating Combat Numbers & Hit Shake** (respects `prefers-reduced-motion`).
+- [x] **Skill Mastery Ranks (`I`–`V`)** & **Bestiary Kill Mastery (`I`–`III`)**.
+- [x] **Roadside Shrines & Campfire Events** (6 post-combat events + active Shrine Blessings strip on Overview/Hunt).
+- [x] **Inventory QoL:** `Lock` / `Locked` toggle, `Equip Best Upgrades`, safe bulk `Sell Common / Uncommon` modal.
+- [x] **Docs cleanup:** Removed 9 obsolete historical markdown files from root and updated `CHANGELOG.md`, `HANDOFF.md`, `TODO.md`, and `README.md`.
+
+---
+
+## v0.9.3 Completed (from v0.9.2 Fresh-Save Playtest)
+
+### Priority 1 — Regressions, Clarity & Core Controls
+- [x] **Default UI scale → Standard (1.0)** instead of Large (1.15).
+- [x] **Fix tutorial spotlight box** (divide coords by body zoom; accurately track Hunt tab, Seek Encounter, and Basic Attack across scroll/resize/step transitions).
+- [x] **Restore top-right toast notifications** (`top: 76px; right: 18px; bottom: auto; z-index: 45;`, kept below modal z-index).
+- [x] **Restore wide 2-column Settings menu** using responsive CSS Grid (no horizontal overflow, no unnecessary divider lines, everything visible at a glance).
+- [x] **Center Settings & Notification bell icons** inside their buttons and add a **centered topbar identity badge** (`Player Name · Level · Active Title`).
+- [x] **Instant Exit Auto-Combat & Retreat** — allow exiting auto-combat and retreating at any time, cancelling pending combat timers cleanly even mid-action.
+- [x] **Replace browser `confirm()` popups** on Forge Salvage and Save Slot Delete with clean in-game modal confirmations (`window.cocConfirm`).
+
+### Priority 2 — Visual Craft & Inventory Usability
+- [x] **Replace all emojis** on equipment items, player, and enemies with crisp inline SVG dark-fantasy line-art sigils.
+- [x] **Upgrade all 10 rarity auras** with layered radial halos, refined frames, corner accents, and subtle animated sheen on higher tiers.
+- [x] **Fix carried item icon alignment** and make **Carried Items** a self-contained scrollable list inside its panel. Also fixed the `FORGE SHARDS` card layout in `.currency-ledger`.
+
+### Priority 3 — Combat Stats, Proc Passives & Bloodlines
+- [x] **Add new unique combat stats:** `lifesteal`, `counterChance` (riposte for 1.5× incoming attack), `armorPen`, `reflect` (thorns), `manaOnHit`, and `doubleStrike` across gear, tooltips, comparisons, and Character/Inventory summaries (hiding `+0` stats).
+- [x] **Upgrade passive skills to combat procs & boost skill value** (counter-attack, lifesteal, double strike, armor pierce, mana surge, etc.; stronger active skill scaling at mid/high levels).
+- [x] **Empower Bloodlines** — make unlocking and absorbing bloodlines significantly stronger with permanent stat multipliers and unique combat procs.
 
 ---
 
@@ -43,47 +113,14 @@
    - **Fix:** Updated both `v030.js` (live enemy-specific drop rows) and `expansion.js` (fallback odds) to display rarities capped to the active kingdom (up to Rare in K1, up to Mythical in K2).
 
 ### Visual, Layout & Copy Bugs
-8. **Duplicate `SIGILS` pill in the top currency bar**
-   - **What happens:** Header displays `0 GOLD | 0 ASH | 0 MARKS | 0 SIGILS | 0 SEALS | 0 SIGILS`.
-   - **Where to look:** `v060.js:382` (`updateV060Wallet()` appends a `SIGILS` pill alongside an existing one).
-   - **How to fix:** Inspect where the first `SIGILS` pill is added (`v050.js` / `v060.js` / `v070.js`) and deduplicate so each currency appears once.
-
-9. **Settings modal overflows horizontally at `1280×712`**
-   - **What happens:** `Settings & Save Archives` is wider than 1280px, causing a horizontal scrollbar, clipping the left column, and pushing `Close` to a far-right column.
-   - **Where to look:** `v080.js` / `styles.css` (Settings modal width / grid columns).
-   - **How to fix:** Constrain modal width with `max-width: min(980px, 94vw)` and `overflow-x: hidden`, using a clean 1–2 column responsive grid.
-
-10. **Notification Center dropdown clips off the right viewport edge**
-    - **What happens:** Clicking the bell icon opens `Recent notices` flush right, clipping notice titles off-screen.
-    - **Where to look:** `v070.js` / `styles.css` (`.v070-notif-popover` or bell dropdown CSS).
-    - **How to fix:** Anchor with `right: 0; max-width: min(360px, calc(100vw - 24px));` and wrap long notice text.
-
-11. **Stacked toasts overlap active UI & modals**
-    - **What happens:** Up to 5 stacked toasts cover `Current Encounter` and the `Item Appraisal` modal header.
-    - **How to fix:** Cap visible toasts (e.g., max 2–3), make them slightly more compact, and move `.toast-region` to `bottom-right` or keep its `z-index` below open modals while tightening spacing.
-
-12. **`Forgotten Parchment` (`sepia`) theme appears broken at runtime**
-    - **What happens:** Selecting `Forgotten Parchment` visually fell back to the dark brown default (`Ember & Brass`), even though `body[data-theme="sepia"]` exists at `styles.css:843`. `Abyssal Teal` and `Pale Frost` work properly.
-    - **Where to look:** `styles.css:843`, `v070.js:908`, and `v090.js:22-28` (theme override selectors).
-    - **How to fix:** Verify the `<select>` value matches `sepia`, confirm CSS custom properties are defined for `body[data-theme="sepia"]` with proper contrast, and ensure no later CSS rule overrides them.
-
-13. **Pre-creation sidebar leak**
-    - **What happens:** Behind the initial `Forge Your Character` modal, all locked tabs are briefly visible until character creation finishes.
-    - **How to fix:** Hide locked tabs via CSS/state whenever `!player` as well as when `player.level < LOCK[tab]`.
-
-14. **Update Log versioning drift**
-    - **What happens:** Heading says `Update Log · v0.5.0` with `CURRENT BUILD` tag, two separate `VERSION 0.4.0` sections, and no `v0.3.0`. (No leftover `"spoiler"` text was found.)
-    - **Where to look:** `index.html:54`, `v050.js`, `v090.js`, `v091.js` (`COC_UPDATES`).
-    - **How to fix:** Make `Update Log` title read `window.COC_VERSION` dynamically, tag only the newest entry (`0.9.1`) as `CURRENT BUILD`, and clean up duplicate `v0.4.0` entries.
-
-15. **Copy, typos, truncation & minor map/UI polish**
-    - Grammar: `"a Ashmarked"` → `"an Ashmarked"`, `"A uncommon find"` → `"An uncommon find"` (use an `a/an` helper).
-    - `Customize tabs`: fix truncated `<select>` labels, replace `and` with `&`, and disable `↓` on the last item (and `↑` on the first).
-    - `Journal & Lore`: 15 of 17 undiscovered fragments all list `Blackroot Hollow` — pull each fragment's actual region name (or `"Unknown Region"`).
-    - Travel map: adjust label offsets for `Greyfen Road` / `Drowned Chapel` and bottom `?` over `"THE GLOAM SEA"`; prevent `"Unchallenged"` from overflowing its `GUARDIAN` box.
-    - Character creation: 4 class cards in a 3-column grid leave `Warden` orphaned (switch to 2×2 or remove classes in P2); `Ashmarked` and `Wyrmblood` share `♨`.
-    - `Quest Ledger`: shows full payouts/boss names (`Avarr at the Cinder Throne`) for sealed chapters and references `"the new v0.7 bonus"`.
-    - Combat emblems: `🧝` (player) and `👻` (Lantern Wisp) clash slightly with the dark-fantasy tone; pick moodier glyphs if keeping emoji emblems.
+8. ~~**Duplicate `SIGILS` pill in the top currency bar**~~ *(Fixed in v0.9.2: `C. SIGILS` and `V. SIGILS` with tooltips.)*
+9. ~~**Settings modal overflows horizontally at `1280×712`**~~ *(Fixed in v0.9.2: removed `column-count: 2`, constrained width & sticky footer.)*
+10. ~~**Notification Center dropdown clips off the right viewport edge**~~ *(Fixed in v0.9.2: responsive max-width and scrollbar-safe positioning.)*
+11. ~~**Stacked toasts overlap active UI & modals**~~ *(Fixed in v0.9.2: capped at 3 compact toasts below modal z-index.)*
+12. ~~**`Forgotten Parchment` (`sepia`) theme appears broken at runtime**~~ *(Fixed in v0.9.2: true light parchment palette with contrast overrides.)*
+13. ~~**Pre-creation sidebar leak**~~ *(Fixed in v0.9.2: locked tabs hidden when `!player`.)*
+14. ~~**Update Log versioning drift**~~ *(Fixed in v0.9.2: synced to `window.COC_VERSION`, fixed `v0.3.0` label, single `CURRENT BUILD` badge.)*
+15. ~~**Copy, typos, truncation & minor map/UI polish**~~ *(Fixed in v0.9.2: `a/an` helper, `Customize Tabs` labels/arrows, Journal region names, Travel map offsets/overflow, `wyrmblood` symbol, sealed Quest Ledger spoilers, and combat emblems `🕯️`/`⚔️`.)*
 
 *(Note for next agent: During the cloud browser subagent playtest, `/assets/` requests returned `403` inside the remote sandbox browser. Direct `curl` against `server.py` confirmed HTTP `200` for `/assets/map-gloam.png` and `/assets/audio/exploration.ogg`. Do NOT waste time debugging `server.py` permissions for that—it was a sandbox browser restriction.)*
 
@@ -97,28 +134,17 @@
 - **Total across both kingdoms right now:** only **~8–15 hours** (even faster with quests/commissions/delves)—far short of a 50–150 hr 10-kingdom target unless K3–K10 scale substantially.
 
 ### Specific Scaling Bugs to Fix
-16. **Remove K2 player-relative rubber-banding (`v060.js:187–189`)**
-    - **Problem:** In Veyrath, enemy HP scales off `d.attack` & `d.maxHp`, and enemy ATK scales off `d.maxHp` & `d.defense`. Getting a stronger Legendary/Mythical weapon literally makes enemies bulkier and harder-hitting to match you—**killing the power-scaling fantasy**.
-    - **Fix:** Replace with deterministic **zone/level-based scaling curves** (per kingdom multiplier + region tier + boss multiplier) so upgrading gear genuinely makes you faster and stronger against that zone, while higher zones/kingdoms demand stronger gear.
-
-17. **Fix the massive K1 → K2 XP cliff (`v060.js:178, 182, 190`)**
-    - **Problem:** At Lv 111 (end of K1), enemies give `~1,790 XP` (**28.8 kills/level**). One level later at Lv 112 (start of K2), enemies jump **7×** to `~12,440 XP` (**4.2 kills/level**). Starting K2 feels way *faster* than ending K1.
-    - **Fix:** Smooth the XP-needed curve and enemy XP curve across Lv 1 → 200 so kills/level gradually **rises** from K1 into K2 rather than falling off a cliff.
-
-18. **Smooth the Region 1 → Region 2 damage spike (`Greyfen Road` → `Drowned Chapel`)**
-    - **Problem:** At Lv 5 with 3 items and `Iron Oath`, Greyfen mobs hit for `8–11`, while Drowned Chapel mobs immediately hit for **`41–45` normal / `81` heavy** (a 4×–5× jump).
-    - **Fix:** Soften early K1 `scale` growth in `game.js:349–351` (currently quadratic: `(29+lv*15)*(1+(lv-1)*0.22)` makes a naked Lv 111 enemy have **42,688 HP / 7,653 ATK**).
-
-19. **Tune combat pacing, healing & drop rates**
-    - Tune heavy-blow frequency/multiplier, post-win healing (`8%` scaling up to `50%` at level 1000 — currently implemented in `v091.js:79`), and encounter drop rates alongside the new curves.
-    - Keep Kingdom 1 quick and welcoming; K2 noticeably harder with stronger rewards; prepare clean curve parameters for K3–K10.
+16. ~~**Remove K2 player-relative rubber-banding (`v060.js`)**~~ *(Fixed in v0.9.2 via deterministic `COC_BALANCE` curves.)*
+17. ~~**Fix the massive K1 → K2 XP cliff (`v060.js`)**~~ *(Fixed in v0.9.2: smooth Lv 111→112 transition.)*
+18. ~~**Smooth the Region 1 → Region 2 damage spike (`Greyfen Road` → `Drowned Chapel`)**~~ *(Fixed in v0.9.2: softened early K1 curve.)*
+19. ~~**Tune combat pacing, healing & drop rates**~~ *(Fixed in v0.9.2: centralized heavy blow, post-win heal 12%→50%, and drop chance in `COC_BALANCE`.)*
 
 ---
 
 ## P2: Core System Changes (From Earlier Roadmap)
-20. **Remove the class system** (class choice, class names, class-only skills, and everything tied to them; keep races). Any weapon or spell usable by anyone. Staffs/wands scale with Magic so players can freely switch builds using the Mirror of Unmaking.
-21. **Store saves in a local file, not the browser** (`server.py` read/write endpoint), ahead of the Windows `.exe`. Preserve export/import JSON backups.
-22. **Race evolution tree:** Everyone starts Human; unlock, then absorb; very hard, very rewarding (approved; a Bloodline tab already exists).
+20. ~~**Remove the class system**~~ *(Done in v0.9.2: classless Wayfarer, unified skill pool, Magic scaling for staffs/wands, open Lv 60 Combat Doctrines.)*
+21. ~~**Store saves in a local file, not the browser**~~ *(Done in v0.9.2: `GET/POST /api/save` atomic writes to `data/save.json`, preserving `localStorage` fallback & JSON export/import.)*
+22. ~~**Race evolution tree**~~ *(Done in v0.9.2: Human origin, unlock & absorb 8 bloodlines for permanent stacking bonuses + switchable branch focus.)*
 
 ---
 
@@ -135,7 +161,7 @@
 ## P4: Polish, Cleanup & Verification
 25. **Matching icons** for tabs, notification bell, and settings.
 26. **Finish removing filler text** across all tabs/modals.
-27. **Delete unused art files, dead developer-panel code, and stale pre-v0.8.0 docs** (update `tools/check_release.sh` so it checks all active scripts/version instead of stopping at `v070.js`).
+27. ~~**Delete dead developer-panel code and update `tools/check_release.sh`**~~ *(Done in v0.9.2; `assets/sprites/` retained because Travel dossiers display them.)*
 28. **Long playtests** including full Kingdom 1 → Kingdom 2 transition and late-game scaling verification.
 
 ---

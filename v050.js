@@ -219,9 +219,14 @@
     ensureSchema();const index=player.inventory.findIndex(i=>i.id===id);if(index<0)return;
     const item=player.inventory[index];if(!item||item.type==='consumable'||!item.slot){toast('Only unequipped equipment can be salvaged.','bad');return;}
     const shards=RARITY_YIELD[item.rarity]||1;
-    if(!confirm(`Salvage “${item.name}” for ${shards} Forge Shard(s)? This cannot be undone.`))return;
-    player.inventory.splice(index,1);player.forgeShards+=shards;player.forgeShardsEarned+=shards;player.forgeSalvaged=(player.forgeSalvaged||0)+1;
-    addHistory(`Salvaged ${item.name} into ${shards} Forge Shards.`,'craft');checkAchievements?.();saveApp();render();toast(`Salvaged · +${shards} Forge Shards.`,'good');
+    const doSalvage=()=>{
+      const curIdx=player.inventory.findIndex(i=>i.id===id);if(curIdx<0)return;
+      const cur=player.inventory[curIdx];if(!cur||cur.type==='consumable'||!cur.slot)return;
+      player.inventory.splice(curIdx,1);player.forgeShards+=shards;player.forgeShardsEarned+=shards;player.forgeSalvaged=(player.forgeSalvaged||0)+1;
+      addHistory(`Salvaged ${cur.name} into ${shards} Forge Shards.`,'craft');checkAchievements?.();saveApp();render();toast(`Salvaged · +${shards} Forge Shards.`,'good');
+    };
+    if(window.cocConfirm)window.cocConfirm('Salvage Equipment',`Salvage “${item.name}” for ${shards} Forge Shard${shards===1?'':'s'}? This permanently destroys the item.`,doSalvage,'Salvage','Cancel',true);
+    else doSalvage();
   }
   function temperItem(slot){
     ensureSchema();const item=player.equipment?.[slot];if(!item)return;
@@ -290,7 +295,7 @@
 
   // Small progress badges and currency ledger consistency.
   const previousInventoryRenderer=window.renderInventory;
-  if(previousInventoryRenderer){window.renderInventory=function(){let html=previousInventoryRenderer();const ledger=html.match(/<div class="currency-ledger"[\s\S]*?<\/div>/);if(ledger&&!html.includes('FORGE SHARDS')){const add=`<div><strong>${fmt(player.forgeShards||0)}</strong><span>FORGE SHARDS</span><small>Recovered crafting material</small></div>`;html=html.replace(ledger[0],ledger[0].replace(/<\/div>$/,`${add}</div>`));}return html;};}
+  if(previousInventoryRenderer){window.renderInventory=function(){let html=previousInventoryRenderer();const marker='<div class="currency-ledger">';const start=html.indexOf(marker);if(start>=0&&!html.includes('FORGE SHARDS')){const add=`<div><strong>${fmt(player.forgeShards||0)}</strong><span>FORGE SHARDS</span><small>Recovered crafting material</small></div>`;const insertAt=start+marker.length;html=html.slice(0,insertAt)+add+html.slice(insertAt);}return html;};}
 
   // A little extra feedback for newly added actions and save migration.
   document.addEventListener('click',e=>{

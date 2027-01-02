@@ -104,8 +104,8 @@
     });
     node.append(copy, close);
     region.appendChild(node);
-    node._v070Timer = setTimeout(() => node.remove(), 6500);
-    while (region.children.length > 5) region.firstElementChild?.remove();
+    node._v070Timer = setTimeout(() => node.remove(), 5500);
+    while (region.children.length > 3) region.firstElementChild?.remove();
   };
 
   function renderNotifications() {
@@ -240,19 +240,26 @@
     ensureNavigationPrefs(buttons);
     const byId = new Map(buttons.map(button => [button.dataset.tab, button]));
     const ordered = app.settings.navOrder.filter(id => byId.has(id));
+    const visibleIds = ordered.filter(id => {
+      const btn = byId.get(id);
+      return btn && getComputedStyle(btn).display !== 'none';
+    });
     const rows = ordered.map((id,index) => {
       const label = (byId.get(id)?.textContent || id).replace(/\s+/g,' ').trim();
       const assignment = app.settings.navAssignments[id] || 'archive';
+      const vIdx = visibleIds.indexOf(id);
+      const isFirst = vIdx >= 0 ? vIdx === 0 : index === 0;
+      const isLast = vIdx >= 0 ? vIdx === visibleIds.length - 1 : index === ordered.length - 1;
       const options = [
         ['pinned','Keep in Quick Access'],
-        ...NAV_GROUPS.map(group => [group.id, group.name.replace('&','and').replaceAll('  ',' ')])
+        ...NAV_GROUPS.map(group => [group.id, group.name.replaceAll('  ',' ')])
       ].map(([value,name]) => `<option value="${value}" ${assignment===value?'selected':''}>${esc(name)}</option>`).join('');
       return `<div class="v070-nav-manager-row">
-        <div class="v070-nav-manager-label"><span>${String(index+1).padStart(2,'0')}</span><strong>${esc(label)}</strong></div>
+        <div class="v070-nav-manager-label"><span>${String(vIdx>=0?vIdx+1:index+1).padStart(2,'0')}</span><strong>${esc(label)}</strong></div>
         <select class="settings-select" data-v070-nav-assignment="${esc(id)}" aria-label="Location for ${esc(label)}">${options}</select>
         <div class="v070-nav-order">
-          <button type="button" class="button tiny secondary" data-v070-nav-move="up" data-v070-nav-id="${esc(id)}" ${index===0?'disabled':''}>↑</button>
-          <button type="button" class="button tiny secondary" data-v070-nav-move="down" data-v070-nav-id="${esc(id)}" ${index===ordered.length-1?'disabled':''}>↓</button>
+          <button type="button" class="button tiny secondary" data-v070-nav-move="up" data-v070-nav-id="${esc(id)}" ${isFirst?'disabled':''}>↑</button>
+          <button type="button" class="button tiny secondary" data-v070-nav-move="down" data-v070-nav-id="${esc(id)}" ${isLast?'disabled':''}>↓</button>
         </div>
       </div>`;
     }).join('');
@@ -317,7 +324,7 @@
       <g fill="#e2d3ad" opacity=".75" font-family="Georgia,serif" font-size="25" letter-spacing="5">
         <text x="110" y="90">${veyreth?'THE CROWNLESS COAST':'THE NORTH MOORS'}</text>
         <text x="745" y="675">${veyreth?'THE DOMINION ASHFIELDS':'THE OLD KING’S REACH'}</text>
-        <text x="440" y="720">${veyreth?'VEYRATHDOMINION':'THE GLOAM MARCHES'}</text>
+        <text x="440" y="720">${veyreth?'VEYRATH DOMINION':'THE GLOAM MARCHES'}</text>
       </g>
       <g transform="translate(1080 104)" stroke="#e1cfaa" fill="none" stroke-width="4"><circle r="39"/><path d="M0-51L10-5 0 6 -10-5zM0 51L-10 5 0-6 10 5zM-51 0L-5-10 6 0-5 10zM51 0L5 10-6 0 5-10z" fill="#d8c69b"/><circle r="6" fill="#243a40"/><text x="0" y="-63" fill="#e5d6b9" stroke="none" font-size="18" text-anchor="middle">N</text></g>
       <g fill="#ddcfaa" opacity=".5"><circle cx="95" cy="560" r="3"/><circle cx="1090" cy="560" r="3"/><circle cx="1040" cy="190" r="2"/><circle cx="335" cy="38" r="2"/><circle cx="690" cy="735" r="2"/></g>
@@ -391,7 +398,7 @@
     }
     if (type === 'skill') {
       const known = new Set(player.unlockedSkills || []);
-      const candidates = (SKILLS[player.classId] || []).filter(skill => skill.type==='Active' && !known.has(skill.id) && skill.level<=player.level && player.skillPoints>=skill.cost);
+      const candidates = (window.allSkills ? window.allSkills() : []).filter(skill => skill.type==='Active' && !known.has(skill.id) && skill.level<=player.level && player.skillPoints>=skill.cost);
       if (candidates.length) {
         const skill = candidates[Math.floor(Math.random()*candidates.length)];
         return {id,type:'skill',skillId:skill.id,price:Math.max(150,Math.floor(skill.level*52+skill.cost*65)),label:`Technique Codex · ${skill.name}`,subtitle:`${skill.level} · ${skill.cost} SP · ${skill.mana||0} mana`};
@@ -477,7 +484,7 @@
       return;
     }
     if (offer.type === 'skill') {
-      const skill = (SKILLS[player.classId] || []).find(entry => entry.id === offer.skillId);
+      const skill = (window.allSkills ? window.allSkills() : []).find(entry => entry.id === offer.skillId);
       if (!skill || player.unlockedSkills.includes(skill.id) || player.level < skill.level || player.skillPoints < skill.cost) {
         toast('That technique is no longer available to this character.','bad');
         offer.sold = true;
@@ -695,14 +702,21 @@
       const mainline = questBounty(row.zone,false);
       const guardian = questBounty(row.zone,true);
       const kingdom = ['sablecrossing','gallowsreach','mourningcourt','sundervale','blackconcord','lastdawn'].includes(row.zone);
+      if (kingdom && !player.kingdomFlags?.veyrethOpen) {
+        return `<div class="v070-reward-line">
+          <div><strong>Sealed Territory</strong><small>Dominion chapter · sealed</small></div>
+          <div class="v070-reward-values"><span class="v070-original-reward">Reward hidden until unlocked</span></div>
+          <small>Unlocks in the second kingdom</small>
+        </div>`;
+      }
       const completed = (player.questRewardClaims||[]).includes(row.id) || (kingdom && (player.questRewardClaims||[]).includes(`${row.zone}-guardian`));
       const original = ORIGINAL_QUEST_REWARDS[row.id];
       const bountyText = kingdom ? guardian.text : mainline.text;
-      const baseLine = original ? `<span class="v070-original-reward">Original quest reward: ${esc(original)}</span>` : '';
-      const bountyLine = `<span class="v070-bonus-reward">${kingdom?'Guardian bounty: ':'Additional chapter bounty: '}${esc(bountyText)}</span>`;
-      const completionState = completed ? 'New bounty claimed' : (player.completedQuests||[]).includes(row.id) ? 'Legacy completion · no retroactive bounty' : kingdom ? 'Paid when the regional guardian falls' : 'Paid when the quest first completes';
+      const baseLine = original ? `<span class="v070-original-reward">Chapter reward: ${esc(original)}</span>` : '';
+      const bountyLine = `<span class="v070-bonus-reward">${kingdom?'Guardian bounty: ':'Bonus bounty: '}${esc(bountyText)}</span>`;
+      const completionState = completed ? 'Bounty claimed' : (player.completedQuests||[]).includes(row.id) ? 'Completed earlier' : kingdom ? 'Paid when the regional guardian falls' : 'Paid when the quest first completes';
       return `<div class="v070-reward-line">
-        <div><strong>${esc(row.title)}</strong><small>${kingdom && !player.kingdomFlags?.veyrethOpen?'Dominion chapter · sealed':'Chapter completion bounty'}</small></div>
+        <div><strong>${esc(row.title)}</strong><small>${kingdom?'Dominion chapter':'Chapter completion bounty'}</small></div>
         <div class="v070-reward-values">${baseLine}${bountyLine}</div>
         <small>${esc(completionState)}${kingdom?' · Guardian clear also unlocks campaign progress':''}</small>
       </div>`;
@@ -714,7 +728,7 @@
       <div><strong>Field Commission · Patrol</strong><span>+${fmt(patrolBonus)} gold · +${fmt(Math.max(100,Math.floor(patrolBonus*.65)))} XP · 1 Forge Shard</span></div>
       <div><strong>Field Commission · Guardian</strong><span>+${fmt(guardianBonus)} gold · +${fmt(Math.max(100,Math.floor(guardianBonus*.65)))} XP · 1 Forge Shard</span></div>
     </div>`;
-    return `${html}<section class="panel v070-quest-rewards"><div class="panel-header"><div class="panel-title">CHAPTER REWARDS & BOUNTIES</div><span class="panel-kicker">Current and additional payouts</span></div><div class="panel-body"><p class="small-text muted">The original chapter payouts are shown beside the new v0.7 bonus. Newly completed chapters receive one additional gold, experience, and Ash bounty scaled to the region. Older completed chapters keep their original rewards; new bonuses are not paid retroactively. Dominion chapters pay their listed guardian bounty when the regional guardian falls.</p><div class="v070-reward-list">${rows}</div><div class="divider"></div><div class="panel-title">OPTIONAL FIELD COMMISSIONS · ${esc(currentRegion.name.toUpperCase())}</div><p class="small-text muted">These amounts are added to the commission's existing reward when claimed.</p>${commissionSummary}</div></section>`;
+    return `${html}<section class="panel v070-quest-rewards"><div class="panel-header"><div class="panel-title">CHAPTER REWARDS & BOUNTIES</div><span class="panel-kicker">Current and bonus payouts</span></div><div class="panel-body"><p class="small-text muted">Completing chapters grants both the listed chapter reward and a scaled bonus bounty of gold, experience, and Ash.</p><div class="v070-reward-list">${rows}</div><div class="divider"></div><div class="panel-title">OPTIONAL FIELD COMMISSIONS · ${esc(currentRegion.name.toUpperCase())}</div><p class="small-text muted">Added to the commission reward when claimed.</p>${commissionSummary}</div></section>`;
   };
 
   // Optional regional commissions receive a small one-time top-up after the
